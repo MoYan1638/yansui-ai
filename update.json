@@ -1,7 +1,7 @@
 {
-  "version": "0.8.45",
-  "code": 81,
-  "notes": "新增：纪念日提醒（每天上午9点检查，临近或当天通知）、每周回顾（周日晚自动汇总本周对话，设置页可开关）、给 AI 发图片（输入栏📷按钮，需模型支持视觉）。界面简约化：长说明收进「？」折叠，小字号统一提升，气泡宽度适配大屏。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.45/yansui-ai-0.8.45-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.45/yansui-ai-0.8.45-release.apk"
+  "version": "0.8.46",
+  "code": 82,
+  "notes": "细节修正：折叠说明的问号图标改用半角问号，观感更自然。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.46/yansui-ai-0.8.46-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.46/yansui-ai-0.8.46-release.apk"
 }

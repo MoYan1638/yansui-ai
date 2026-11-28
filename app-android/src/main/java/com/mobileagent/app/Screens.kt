@@ -180,7 +180,7 @@ private fun HelpNote(text: String) {
                     .clickable { open = !open },
                 contentAlignment = androidx.compose.ui.Alignment.Center
             ) {
-                Text("？", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("?", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (open) {
                 Spacer(Modifier.width(8.dp))
