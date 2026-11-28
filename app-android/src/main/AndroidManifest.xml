@@ -39,6 +39,9 @@
 
         <!-- 主动任务：闹钟拉起 → 前台服务保活执行长任务（常驻通知，系统不杀） -->
         <receiver android:name=".CronTaskReceiver" android:exported="false" />
+        <!-- 纪念日每日检查 + 每周回顾（纯本地/跑模型通知） -->
+        <receiver android:name=".AnniversaryReceiver" android:exported="false" />
+        <receiver android:name=".WeeklyRecapReceiver" android:exported="false" />
         <service
             android:name=".AgentTaskService"
             android:exported="false"

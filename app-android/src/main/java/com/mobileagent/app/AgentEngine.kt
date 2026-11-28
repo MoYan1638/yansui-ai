@@ -124,9 +124,10 @@ class AgentEngine(
         skills = SkillLoader.loadAll(skillsDir).map { SkillLoader.applyGate(it, root) }
     }
 
-    /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI */
+    /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI。imageBase64 非空时走多模态 */
     fun send(
         input: String,
+        imageBase64: String? = null,
         onToolStart: (name: String, args: String) -> Unit,
         onToolCall: (name: String, args: String, result: String) -> Unit,
         onDone: (reply: String, rounds: Int, tokensIn: Int, tokensOut: Int) -> Unit,
@@ -156,7 +157,7 @@ class AgentEngine(
                 memoryFile = memoryDir.resolve("memory.md"), // 记忆索引注入
                 persona = persona().takeIf { it.isNotBlank() } // 用户自定义人设注入
             )
-            val reply = loop.run(input, history)
+            val reply = loop.run(input, history, imageDataUrl = imageBase64?.takeIf { it.isNotBlank() }?.let { "data:image/jpeg;base64,$it" })
             onDone(reply, loop.lastRounds, loop.lastTokensIn, loop.lastTokensOut)
         } catch (e: Exception) {
             onFailed(e.message ?: e.javaClass.simpleName)
@@ -165,7 +166,23 @@ class AgentEngine(
             onFailed("${e.javaClass.simpleName}: ${e.message ?: ""}")
         } finally {
             busy.set(false)
+            stripImagesFromHistory() // 图片只在当轮有效，回完就把 base64 从上下文剥离（省 token，检查点文件也不膨胀）
             saveHistory() // 每轮任务后落盘检查点（后台线程，文件小）
+        }
+    }
+
+    /** 把历史里带多段 content（含图）的 user 消息还原成纯文本；模型已看过图，留下文字即可 */
+    private fun stripImagesFromHistory() {
+        for (i in history.indices) {
+            val obj = history[i] as? JsonObject ?: continue
+            val content = obj["content"] as? JsonArray ?: continue
+            val text = content.joinToString("\n") { part ->
+                (part as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull ?: ""
+            }
+            history[i] = buildJsonObject {
+                put("role", JsonPrimitive("user"))
+                put("content", JsonPrimitive(text.ifBlank { "（这张图片已看过）" }))
+            }
         }
     }
 

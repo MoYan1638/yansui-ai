@@ -4,6 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -20,6 +28,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -71,10 +80,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
@@ -120,6 +131,34 @@ private sealed interface ChatItem {
 
 private val FailColor = Color(0xFFE05A5A)
 
+// ---------- 多模态发图：解码缩放 + 压缩为 JPEG base64（OpenAI 兼容多模态协议） ----------
+
+/** 解码图片并缩到 maxDim 以内（inSampleSize 粗缩后精确缩放）；失败返回 null */
+private fun decodeScaledBitmap(ctx: Context, uri: Uri, maxDim: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        ?: return null
+    val longest = maxOf(bmp.width, bmp.height)
+    if (longest <= maxDim) return bmp
+    val scale = maxDim.toFloat() / longest
+    return Bitmap.createScaledBitmap(
+        bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true
+    )
+}
+
+/** 图片 → JPEG base64（发送用，最长边 1280px / 质量 80，控制 token 与体积） */
+private fun imageToBase64(ctx: Context, uri: Uri): String? = runCatching {
+    val bmp = decodeScaledBitmap(ctx, uri, 1280) ?: return null
+    val out = java.io.ByteArrayOutputStream()
+    bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
+    Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+}.getOrNull()
+
 // ---------- 长按菜单（参照豆包形态：贴气泡浮出的卡片＝图标快捷行 + 竖排列表，危险项红字垫底） ----------
 
 /** 让菜单贴住气泡：优先浮在上方，空间不足翻到下方；用户气泡右对齐、AI 气泡左对齐 */
@@ -156,7 +195,7 @@ private fun QuickAction(glyph: String, label: String, modifier: Modifier = Modif
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -257,6 +296,8 @@ private fun Bubble(
 ) {
     val menuPosition = remember(isUser) { BubbleMenuPosition(alignEnd = isUser) }
     val haptics = LocalHapticFeedback.current
+    // 气泡宽度按屏宽比例（不再写死 320dp）：大屏小屏都舒展，仍留边距不顶满
+    val maxBubbleWidth = LocalConfiguration.current.screenWidthDp.dp * 0.82f
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
@@ -276,7 +317,7 @@ private fun Bubble(
                 else MaterialTheme.colorScheme.outline
             ),
             modifier = Modifier
-                .widthIn(max = 320.dp)
+                .widthIn(max = maxBubbleWidth)
                 .combinedClickable(
                     onClick = { onDismissMenu() },
                     onLongClick = {
@@ -307,7 +348,7 @@ private fun Bubble(
                         Spacer(Modifier.width(7.dp))
                         Text(
                             quote,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -373,7 +414,7 @@ private fun SessionDivider(label: String) {
         Text(
             "  $label  ",
             style = MonoStyle,
-            fontSize = 10.5.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Box(
@@ -455,14 +496,14 @@ private fun ToolCard(item: ChatItem.Tool) {
                     )
                     Spacer(Modifier.width(5.dp))
                 }
-                Text(statusText, style = MonoStyle, fontSize = 11.sp, color = statusColor)
+                Text(statusText, style = MonoStyle, fontSize = 12.sp, color = statusColor)
                 Spacer(Modifier.width(9.dp))
                 Text(item.name, style = MonoStyle, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     item.args.take(48),
                     style = MonoStyle,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -470,7 +511,7 @@ private fun ToolCard(item: ChatItem.Tool) {
                 )
                 Text(
                     if (open) "▾" else "▸",
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp)
                 )
@@ -486,14 +527,14 @@ private fun ToolCard(item: ChatItem.Tool) {
                     Text(
                         "status  $statusText",
                         style = MonoStyle,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "result  " + item.result.ifBlank { "…" },
                         style = MonoStyle,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -546,6 +587,10 @@ fun ChatScreen(
     var menuIdx by remember { mutableStateOf(-1) } // 长按浮出菜单的 items 下标（-1 无）
     var quotedText by remember { mutableStateOf<String?>(null) } // 追问引用的上文（输入框中显为引用条）
     var clearTarget by remember { mutableStateOf(-1) } // 「清除」待确认的 items 下标
+    // 多模态：待发送的图片（Uri + 缩略图），随下一条消息发出，发出即清
+    var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingThumb by remember { mutableStateOf<Bitmap?>(null) }
+    val main = remember { Handler(Looper.getMainLooper()) }
     val ctxRef = LocalContext.current
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -559,6 +604,18 @@ fun ChatScreen(
     }
     val clipboard = ctxRef.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val listState = rememberLazyListState()
+
+    // 图片选择：SAF 系统选择器（免存储权限）；选中后异步解码缩略图供预览
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            pendingImageUri = uri
+            pendingThumb = null
+            Thread {
+                val thumb = runCatching { decodeScaledBitmap(ctxRef, uri, 320) }.getOrNull()
+                main.post { pendingThumb = thumb }
+            }.start()
+        }
+    }
 
     // 液态玻璃：页面内容录进 backdrop，玻璃条实时模糊/折射它；API<31 无 RenderEffect，回退渐变玻璃
     val darkTheme = isSystemInDarkTheme()
@@ -640,21 +697,33 @@ fun ChatScreen(
 
     fun send() {
         val text = input.trim()
-        if (text.isEmpty() || running) return
+        val hasImage = pendingImageUri != null
+        if ((text.isEmpty() && !hasImage) || running) return
         if (currentModel == null) { showPicker = true; return } // 未连接模型：先把选模型弹层弹出来
         val quote = quotedText?.trim()?.takeIf { it.isNotBlank() }
+        val imgUri = pendingImageUri
+        val displayText = when {
+            hasImage && text.isNotEmpty() -> "[图片] $text"
+            hasImage -> "[图片]"
+            else -> text
+        }
+        // 引用上文时给模型带上出处；纯发图无文字时给个默认指令
+        val prompt = if (quote == null) text.ifBlank { "帮我看看这张图片" }
+            else "（引用上文：${quote.take(500)}）\n\n${text.ifBlank { "帮我看看这张图片" }}"
         input = ""
         quotedText = null
+        pendingImageUri = null
+        pendingThumb = null
         running = true
-        items += ChatItem.User(text, quote)
-        engine.beginTurn(text, quote) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
+        items += ChatItem.User(displayText, quote)
+        engine.beginTurn(displayText, quote) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
         var toolSeq = 0
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
-        // 引用上文时给模型带上出处，避免它佯装不知道在追问什么
-        val prompt = if (quote == null) text else "（引用上文：${quote.take(500)}）\n\n$text"
         Thread {
+            // 图片压缩放发送线程：主线程只管 UI；解码失败降级为纯文字发送
+            val imgB64 = imgUri?.let { imageToBase64(ctxRef, it) }
             engine.send(
                 input = prompt,
+                imageBase64 = imgB64,
                 onToolStart = { name, args ->
                     main.post {
                         items += ChatItem.Tool(++toolSeq, name, args.take(60), running = true, ok = true, result = "")
@@ -759,11 +828,11 @@ fun ChatScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Text(
-                    "${ModelPresets.displayName(currentModel)} · API",
+                    ModelPresets.displayName(currentModel),
                     style = MonoStyle,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                 )
             }
         }
@@ -816,7 +885,7 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                "core M1/M2 · ${engine.skills.count { engine.isSkillEnabled(it.name) }} 个技能已启用",
+                                "已启用 ${engine.skills.count { engine.isSkillEnabled(it.name) }} 个技能",
                                 style = MonoStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -891,9 +960,9 @@ fun ChatScreen(
                     }
                     is ChatItem.Meta -> Enter(idx in enterAnimIdx) {
                         Text(
-                            "轮次 ${m.rounds}/${m.maxRounds} · tokens ${m.tokens} · 已启用 skill: ${m.skills}",
+                            "轮次 ${m.rounds} · ${m.tokens} tokens",
                             style = MonoStyle,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center
@@ -988,7 +1057,7 @@ fun ChatScreen(
                         ) {
                             Text(
                                 "$s →",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                             )
@@ -998,6 +1067,48 @@ fun ChatScreen(
             }
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column {
+                    // 待发送图片预览条：随发送或取消后滑出
+                    AnimatedVisibility(
+                        visible = pendingImageUri != null,
+                        enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
+                        exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 8.dp, top = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            pendingThumb?.let { thumb ->
+                                Image(
+                                    bitmap = thumb.asImageBitmap(),
+                                    contentDescription = "待发送图片预览",
+                                    modifier = Modifier.height(52.dp)
+                                )
+                            } ?: Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "图片已选择，随下一条消息一起发送",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable { pendingImageUri = null; pendingThumb = null },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("✕", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                     // 引用条：被引用的上文 + × 取消引用；滑入滑出动画
                     AnimatedVisibility(
                         visible = quotedText != null,
@@ -1019,7 +1130,7 @@ fun ChatScreen(
                             Spacer(Modifier.width(7.dp))
                             Text(
                                 lastQuote,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 lineHeight = 16.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
@@ -1029,13 +1140,13 @@ fun ChatScreen(
                             Spacer(Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .size(20.dp)
+                                    .size(32.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable { quotedText = null },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("✕", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("✕", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Box(
@@ -1047,9 +1158,24 @@ fun ChatScreen(
                         )
                     }
                     Row(
-                        modifier = Modifier.padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 6.dp),
+                        modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                    // 发图按钮：系统相册/文件选择器（SAF，免权限）
+                    Surface(
+                        onClick = { imagePicker.launch("image/*") },
+                        enabled = !running,
+                        shape = RoundedCornerShape(9.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Text(
+                            "📷",
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                        )
+                    }
                     BasicTextField(
                         value = input,
                         onValueChange = { input = it },
@@ -1080,10 +1206,10 @@ fun ChatScreen(
                     val sendScale by animateFloatAsState(if (sendPressed) 0.88f else 1f, label = "sendScale")
                     Surface(
                         onClick = { send() },
-                        enabled = !running && input.isNotBlank(),
+                        enabled = !running && (input.isNotBlank() || pendingImageUri != null),
                         interactionSource = sendInteraction,
                         shape = RoundedCornerShape(9.dp),
-                        color = if (running || input.isBlank()) MaterialTheme.colorScheme.surfaceVariant
+                        color = if (running || (input.isBlank() && pendingImageUri == null)) MaterialTheme.colorScheme.surfaceVariant
                         else MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .padding(4.dp)
@@ -1103,7 +1229,7 @@ fun ChatScreen(
                             "↑",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (running || input.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (running || (input.isBlank() && pendingImageUri == null)) MaterialTheme.colorScheme.onSurfaceVariant
                             else Color(0xFF101215),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                         )
@@ -1151,7 +1277,7 @@ fun ChatScreen(
                     Text(
                         "已启用 $hint",
                         style = MonoStyle,
-                        fontSize = 10.5.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1207,7 +1333,7 @@ fun ChatScreen(
                                     Text(
                                         "${s.timeLabel} · ${s.count} 轮对话",
                                         style = MonoStyle,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }

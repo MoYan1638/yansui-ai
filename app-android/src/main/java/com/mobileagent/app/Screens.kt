@@ -141,7 +141,7 @@ private fun SectionLabel(text: String) {
     Text(
         text,
         style = MonoStyle,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(vertical = 10.dp)
     )
@@ -163,6 +163,46 @@ private fun SettingsCard(content: @Composable androidx.compose.foundation.layout
     }
 }
 
+/**
+ * 说明文字收进「？」折叠：默认界面只留一个问号图标，点开才展开长解释。
+ * 设置页不再到处铺说明小字，保持简约。
+ */
+@Composable
+private fun HelpNote(text: String) {
+    var open by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { open = !open },
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                Text("？", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (open) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "点问号收起",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
+            }
+        }
+        if (open) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 /** 描边小标签（tag/chip，原型 .tag .chip） */
 @Composable
 private fun TagChip(text: String, dim: Boolean = false, accent: Boolean = false) {
@@ -176,7 +216,7 @@ private fun TagChip(text: String, dim: Boolean = false, accent: Boolean = false)
             .border(1.dp, color.copy(alpha = if (dim) 0.5f else 0.45f), RoundedCornerShape(5.dp))
             .padding(horizontal = 6.dp, vertical = 1.dp)
     ) {
-        Text(text, style = MonoStyle, fontSize = 9.5.sp, color = color)
+        Text(text, style = MonoStyle, fontSize = 12.sp, color = color)
     }
 }
 
@@ -195,7 +235,7 @@ private fun Field(
         Text(
             label,
             style = MonoStyle,
-            fontSize = 10.5.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp)
         )
@@ -207,7 +247,7 @@ private fun Field(
             trailingIcon = if (masked) {
                 {
                     TextButton(onClick = { reveal = !reveal }) {
-                        Text(if (reveal) "隐藏" else "显示", fontSize = 11.sp)
+                        Text(if (reveal) "隐藏" else "显示", fontSize = 12.sp)
                     }
                 }
             } else null,
@@ -222,7 +262,7 @@ private fun Field(
             Text(
                 hint,
                 style = MaterialTheme.typography.bodySmall,
-                fontSize = 10.5.sp,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 3.dp)
             )
@@ -378,7 +418,7 @@ private fun GlassNavBarFallback(tab: Int, modifier: Modifier = Modifier, onSelec
                     Spacer(Modifier.height(2.dp))
                     Text(
                         label,
-                        fontSize = 10.5.sp,
+                        fontSize = 12.sp,
                         color = tint,
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
                     )
@@ -505,7 +545,7 @@ private fun LiquidNavBar(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             label,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             color = tint,
                             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
                         )
@@ -535,7 +575,7 @@ private fun LiquidNavBar(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(21.dp))
                         Spacer(Modifier.height(2.dp))
-                        Text(label, fontSize = 10.5.sp, color = Color.Black, fontWeight = FontWeight.Medium)
+                        Text(label, fontSize = 12.sp, color = Color.Black, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -635,7 +675,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
             when (s) {
                 1 -> OnboardingCover()
                 2 -> Column {
-                    Text("STEP 1/2 · 选择模型 API", style = MonoStyle, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("STEP 1/2 · 选择模型 API", style = MonoStyle, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(8.dp))
                     Text("填入接入信息", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
                     Spacer(Modifier.height(4.dp))
@@ -657,7 +697,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
                         hint = "任意 OpenAI 兼容接口均可；不需要密钥的接口（如本地模型）可留空")
                     testResult?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(it, style = MonoStyle, fontSize = 11.sp,
+                        Text(it, style = MonoStyle, fontSize = 12.sp,
                             color = if (it.startsWith("●")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                     }
                     error?.let {
@@ -774,7 +814,7 @@ private fun OnboardingCover() {
         Text(
             "引导共 3 步 · 选模型 API → 权限说明 → 完成 · 约 1 分钟",
             style = MonoStyle,
-            fontSize = 10.5.sp,
+            fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -920,14 +960,14 @@ private fun ApiProviderCard(g: ApiGuide) {
                 Text(
                     g.tip,
                     style = MonoStyle,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     "打开官网 ↗",
                     style = MonoStyle,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clickable { openUrl(ctx, g.url) }
@@ -942,7 +982,7 @@ private fun ApiProviderCard(g: ApiGuide) {
 @Composable
 private fun OnboardingPerms() {
     Column {
-        Text("STEP 2/2 · 权限", style = MonoStyle, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+        Text("STEP 2/2 · 权限", style = MonoStyle, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
         Text("基础权限清单", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(4.dp))
@@ -1021,7 +1061,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             Text(
                 "已启用 $enabledCount / ${skills.size}",
                 style = MonoStyle,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -1112,7 +1152,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             Text(
                                 "工具授权",
                                 style = MonoStyle,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.width(8.dp))
@@ -1198,7 +1238,7 @@ private fun PersonaMemoryDialog(
                 Text(
                     "${text.length} 字",
                     style = MonoStyle,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.End
@@ -1414,6 +1454,8 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     // 主动任务
     var tasks by remember { mutableStateOf(CronStore.all(ctx)) }
     var showAddTask by remember { mutableStateOf(false) }
+    var annTick by remember { mutableStateOf(0) } // 纪念日增删后刷新列表
+    var showAddAnn by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     // resumeTick 变化时重读权限状态（从系统设置返回自动刷新）
     val notifGranted = remember(resumeTick) {
@@ -1502,7 +1544,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 Text(
                                     name,
                                     style = MonoStyle,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = if (sel) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -1571,7 +1613,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         Text(
                             if (engine.config?.apiKey.isNullOrBlank()) "● 已清除该Key"
                             else "● 已保存 · ${engine.config?.model}",
-                            style = MonoStyle, fontSize = 11.sp,
+                            style = MonoStyle, fontSize = 12.sp,
                             color = if (engine.config?.apiKey.isNullOrBlank()) MaterialTheme.colorScheme.secondary
                             else MaterialTheme.colorScheme.primary
                         )
@@ -1874,7 +1916,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     Text(
                         if (whitelisted) "● 已在电池优化白名单" else "○ 未加入电池优化白名单",
                         style = MonoStyle,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = if (whitelisted) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1895,11 +1937,8 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    "白名单可防止长任务被系统冻杀（主动消息/定时任务需要）。国产 ROM（MIUI/EMUI/ColorOS 等）还需在系统设置里单独开启：自启动、后台弹出界面、锁后台。",
-                    style = MaterialTheme.typography.bodySmall,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                HelpNote(
+                    "白名单可防止长任务被系统冻杀（主动消息/定时任务需要）。国产 ROM（MIUI/EMUI/ColorOS 等）还需在系统设置里单独开启：自启动、后台弹出界面、锁后台。"
                 )
                 }
 
@@ -1920,7 +1959,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             else -> "○ 未安装 Shizuku"
                         },
                         style = MonoStyle,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = if (shizukuState == "ready") MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1933,14 +1972,11 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(
+                HelpNote(
                     if (shizukuState == "ready")
                         "run_command 工具已可用：Agent 可通过 Shizuku 执行系统命令（每次执行都会弹窗请你确认，拒绝即取消）。"
                     else
-                        "未解锁时 Agent 照常工作（文件/HTTP/记忆工具不受影响）。安装 Shizuku（adb 启动或无线调试激活）并回到本页授权后，命令行工具解锁；不装也不影响其他功能。",
-                    style = MaterialTheme.typography.bodySmall,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "未解锁时 Agent 照常工作（文件/HTTP/记忆工具不受影响）。安装 Shizuku（adb 启动或无线调试激活）并回到本页授权后，命令行工具解锁；不装也不影响其他功能。"
                 )
                 }
 
@@ -1958,7 +1994,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             else -> "● 当前版本：" + if (skillUpdMsg == "builtin") "APK 内置版" else skillUpdMsg
                         },
                         style = MonoStyle,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = if (skillUpdState in listOf("available", "done", "latest"))
                             MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2029,7 +2065,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             else -> "● 当前版本 v$currentVer"
                         },
                         style = MonoStyle,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = when {
                             appUpdState in listOf("latest", "available", "ready") -> MaterialTheme.colorScheme.primary
                             appUpdState == "error" -> MaterialTheme.colorScheme.error
@@ -2060,12 +2096,92 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。",
-                    style = MaterialTheme.typography.bodySmall,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                HelpNote(
+                    "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。"
                 )
+                }
+
+                SectionLabel("纪念日提醒")
+                SettingsCard {
+                val anns = remember(annTick) { AnniversaryStore.all(ctx) }
+                if (anns.isEmpty()) {
+                    Text(
+                        "生日、在一起的日子、重要约定…到点前提醒你准备",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                anns.forEach { a ->
+                    val days = AnniversaryCalc.daysUntil(a)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    if (a.yearly) "每年 ${a.date}" else a.date,
+                                    style = MonoStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                when {
+                                    days == 0 -> "就是今天"
+                                    days in 1..a.remindDays -> "还有 $days 天"
+                                    else -> "${a.remindDays} 天前提醒"
+                                },
+                                style = MonoStyle,
+                                color = if (days in 0..a.remindDays) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clickable {
+                                        AnniversaryStore.remove(ctx, a.id)
+                                        annTick++
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("✕", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = { showAddAnn = true },
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.padding(top = 6.dp)
+                ) { Text("＋ 添加纪念日") }
+                Spacer(Modifier.height(6.dp))
+                HelpNote("每天上午 9 点检查一次，临近或当天发通知提醒（纯本地计算，不消耗模型调用）。")
+                }
+
+                SectionLabel("每周回顾")
+                SettingsCard {
+                var recapOn by remember { mutableStateOf(WeeklyRecapStore.enabled(ctx)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (recapOn) "● 已开启 · 每周日 20:00" else "○ 未开启",
+                        style = MonoStyle,
+                        color = if (recapOn) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Switch(checked = recapOn, onCheckedChange = {
+                        WeeklyRecapStore.setEnabled(ctx, it)
+                        recapOn = it
+                    })
+                }
+                Spacer(Modifier.height(6.dp))
+                HelpNote("开启后每周日晚自动汇总本周对话，生成一段回顾通知你，并保存到 data/memory/weekly.md 存档。需要电池白名单配合。")
                 }
 
                 SectionLabel("主动任务（定时）")
@@ -2074,7 +2190,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     Text(
                         if (notifGranted) "● 任务通知已开启" else "○ 未开启任务通知",
                         style = MonoStyle,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = if (notifGranted) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2112,7 +2228,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                     Text(
                                         "上次：$it",
                                         style = MonoStyle,
-                                        fontSize = 10.sp,
+                                        fontSize = 12.sp,
                                         maxLines = 1,
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2121,21 +2237,21 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             }
                             Text(
                                 if (task.repeat) "每日" else "单次",
-                                style = MonoStyle, fontSize = 10.sp,
+                                style = MonoStyle, fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(
-                                "✕",
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Box(
                                 modifier = Modifier
-                                    .padding(start = 12.dp)
+                                    .size(32.dp)
                                     .clickable {
                                         CronStore.remove(ctx, task.id)
                                         CronScheduler.cancel(ctx, task.id)
                                         tasks = CronStore.all(ctx)
-                                    }
-                            )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("✕", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
@@ -2145,20 +2261,11 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     modifier = Modifier.padding(top = 6.dp)
                 ) { Text("＋ 添加主动任务") }
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    "到点后 Agent 在后台自动执行任务，结果通过通知告诉你（如：晚安问候 / 早报 / 提醒）。需要电池白名单配合。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                HelpNote(
+                    "到点后 Agent 在后台自动执行任务，结果通过通知告诉你（如：晚安问候 / 早报 / 提醒）。需要电池白名单配合。"
                 )
                 }
 
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    "engine core M1/M2 · ${engine.skills.size} skills · maxRounds ${engine.config?.maxRounds ?: 15}",
-                    style = MonoStyle,
-                    fontSize = 10.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
@@ -2243,6 +2350,70 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         )
     }
 
+    // 添加纪念日对话框
+    if (showAddAnn) {
+        var annName by remember { mutableStateOf("") }
+        var annDate by remember { mutableStateOf("") }
+        var annYearly by remember { mutableStateOf(true) }
+        var annRemind by remember { mutableStateOf("3") }
+        var annError by remember { mutableStateOf<String?>(null) }
+        fun validDate(s: String): Boolean =
+            Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(s) || Regex("^\\d{2}-\\d{2}$").matches(s)
+        AlertDialog(
+            onDismissRequest = { showAddAnn = false },
+            title = { Text("添加纪念日") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = annName, onValueChange = { annName = it },
+                        label = { Text("名称（如：小言的生日）") },
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = annDate, onValueChange = { annDate = it },
+                        label = { Text("日期（每年：09-05；单次：2027-01-20）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("每年重复", style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = annYearly, onCheckedChange = { annYearly = it })
+                    }
+                    OutlinedTextField(
+                        value = annRemind, onValueChange = { annRemind = it },
+                        label = { Text("提前几天提醒（默认 3 天）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    )
+                    annError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        when {
+                            annName.isBlank() -> annError = "名称不能为空"
+                            !validDate(annDate.trim()) -> annError = "日期格式不对，例：09-05 或 2027-01-20"
+                            else -> {
+                                AnniversaryStore.add(
+                                    ctx, annName, annDate, annYearly,
+                                    annRemind.trim().toIntOrNull() ?: 3
+                                )
+                                AnniversaryScheduler.scheduleNext(ctx)
+                                annTick++
+                                showAddAnn = false
+                            }
+                        }
+                    }
+                ) { Text("添加") }
+            },
+            dismissButton = { TextButton(onClick = { showAddAnn = false }) { Text("取消") } }
+        )
+    }
+
     // API 开通教程（与引导页「先建一个」共用同一份指引）
     if (showGuide) {
         ApiGuideDialog(onDismiss = { showGuide = false })
@@ -2274,7 +2445,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             Text(
                                 "已下载 $appDlProgress%",
                                 style = MonoStyle,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

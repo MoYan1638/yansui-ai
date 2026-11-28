@@ -24,6 +24,7 @@ class AgentTaskService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val id = intent?.getStringExtra(CronScheduler.EXTRA_TASK_ID)
+        val kind = intent?.getStringExtra(EXTRA_KIND) ?: KIND_CRON
         if (id == null) {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -37,7 +38,7 @@ class AgentTaskService : Service() {
         )
 
         Thread {
-            executeTask(this, id)
+            if (kind == KIND_WEEKLY) executeWeeklyRecap(this) else executeTask(this, id)
             stopSelf(startId)
         }.start()
         return START_NOT_STICKY
@@ -60,6 +61,10 @@ class AgentTaskService : Service() {
     companion object {
         private const val CHANNEL_RUNNING = "agent_task_running"
         private const val NOTIF_ID = 2026
+
+        const val EXTRA_KIND = "kind"
+        const val KIND_CRON = "cron"
+        const val KIND_WEEKLY = "weekly"
 
         /**
          * 执行任务本体：前台服务路径和 goAsync 兜底路径共用。
@@ -85,6 +90,58 @@ class AgentTaskService : Service() {
                 else CronStore.remove(context, id) // 单次任务跑完即清
             } catch (e: Exception) {
                 notifyTaskResult(context, "● Agent 任务失败：${id.take(8)}", e.message ?: e.javaClass.simpleName)
+            }
+        }
+
+        /**
+         * 每周相处回顾：汇总近 7 天对话让 Agent 生成回顾，通知用户并存档到 data/memory/weekly.md。
+         * 独立临时上下文，不碰用户正在聊的会话。
+         */
+        fun executeWeeklyRecap(context: Context) {
+            try {
+                val engine = AgentEngine(context, ephemeralHistory = true)
+                engine.initialize()
+                // 收集近 7 天的对话：当前上下文 + 归档会话（文件名 yyyyMMdd- 开头可按日期过滤）
+                val sb = StringBuilder()
+                fun feed(pairs: List<Pair<String, String>>) {
+                    pairs.forEach { (r, c) ->
+                        sb.append(if (r == "user") "用户: " else "AI: ").append(c.take(300)).append('\n')
+                    }
+                }
+                feed(engine.restoredChat())
+                val weekAgo = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+                    .format(java.util.Date(System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000))
+                engine.archivedSessions()
+                    .filter { it.id.substringBefore("-").replace("-", "").take(8) >= weekAgo }
+                    .take(10)
+                    .forEach { feed(engine.sessionChat(it.id)) }
+                if (sb.isBlank()) {
+                    ProactiveNotifier.notify(context, "● 每周回顾", "这一周我们还没有聊过天，下周记得来找我说说话呀。")
+                    return
+                }
+                val prompt = "以下是你和用户最近一周的对话记录。请生成一段温暖的每周相处回顾（200 字以内），" +
+                    "包含：这周聊了什么话题、用户的情绪状态变化、下次可以主动关心的事。" +
+                    "用第二人称对用户说话，不要分点罗列，像朋友一样自然。\n\n对话记录：\n${sb.take(16000)}"
+                val result = CompletableFuture<String>()
+                engine.send(
+                    input = prompt,
+                    onToolStart = { _, _ -> },
+                    onToolCall = { _, _, _ -> },
+                    onDone = { reply, _, _, _ -> result.complete(reply) },
+                    onFailed = { msg -> result.complete("回顾生成失败：$msg") }
+                )
+                val reply = result.get(10, TimeUnit.MINUTES)
+                // 存档：追加到 data/memory/weekly.md，带日期头
+                runCatching {
+                    val f = java.io.File(context.filesDir, "data/memory/weekly.md")
+                    f.parentFile?.mkdirs()
+                    val dateLabel = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                        .format(java.util.Date())
+                    f.appendText("\n## $dateLabel\n$reply\n")
+                }
+                ProactiveNotifier.notify(context, "● 每周回顾", reply)
+            } catch (e: Exception) {
+                ProactiveNotifier.notify(context, "● 每周回顾", "回顾生成失败：${e.message ?: e.javaClass.simpleName}")
             }
         }
 

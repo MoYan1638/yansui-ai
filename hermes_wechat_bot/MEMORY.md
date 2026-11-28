@@ -1,5 +1,13 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-29 四件套落地：纪念日/每周回顾/多模态/UI简约化（v0.8.45）
+- 多模态消息的 content 是数组（[{type:text},{type:image_url}]），任何按字符串处理 content 的地方都要用 `(obj["content"] as? JsonPrimitive)` 安全转型——compressIfNeeded 里 jsonPrimitive 直接取数组会直接抛异常崩循环（chatPairs 早有处理，压缩这处漏了）
+- 图片 base64 绝不能常驻上下文：只在当轮请求有效，onDone 后 finally 里把带图消息还原成纯文本再落检查点，否则 token 爆炸 + history.json 膨胀
+- 发图压缩：inSampleSize 粗缩 + createScaledBitmap 精缩到 1280px / JPEG 80，图片选择用 ActivityResultContracts.GetContent（SAF 免权限）
+- 纪念日提醒纯本地计算（AlarmManager 每日 09:00 + 年度日期滚动计算），不跑模型零成本；每周回顾跑模型才走 FGS 链路（复用 AgentTaskService，加 kind extra 区分）
+- UI 简约化三板斧定案：长说明收进「？」折叠（HelpNote 组件）、辅助字号统一 ≥12sp、气泡宽度 = 屏宽 × 0.82（不写死 dp）
+- 措辞迭代：保存提示从「已清空·免鉴权模式」→「已保存·无密钥」→ 用户最终定「已清除该Key」——功能文案让用户选词，一次到位
+
 ## 2026-11-28 空 Key 支持免鉴权接口（v0.8.40，用户指出）
 - 之前处处强制 Key 非空才能保存——但本地模型（Ollama/LM Studio）、免鉴权代理根本没有 Key。校验只能卡"必填项"（URL/MODEL），Key 应可选
 - 空 Key 的语义 = "该接口无需密钥"：setProviderKey 空 → remove 该厂商记录；saveConfig 空 Key 不走 Keystore 加密（不造空密文）；providerKeys 同步 remove，keyFor 回显空

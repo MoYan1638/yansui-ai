@@ -138,10 +138,28 @@ class AgentLoop(
         null // 计划失败静默降级，不影响主流程
     }
 
-    /** 单次任务：把用户输入加入历史并循环到模型给出最终回答 */
-    fun run(userInput: String, history: MutableList<JsonElement>): String {
-        history.add(msg("user", userInput))
-
+    /**
+     * 单次任务：把用户输入加入历史并循环到模型给出最终回答。
+     * imageDataUrl 非空时用户消息改为多段 content（text + image_url），走多模态协议；
+     * 任务结束后由 App 层把图片从历史中剥离，避免 base64 永久驻留上下文和检查点文件。
+     */
+    fun run(userInput: String, history: MutableList<JsonElement>, imageDataUrl: String? = null): String {
+        history.add(
+            if (imageDataUrl != null) buildJsonObject {
+                put("role", JsonPrimitive("user"))
+                put("content", buildJsonArray {
+                    add(buildJsonObject {
+                        put("type", JsonPrimitive("text"))
+                        put("text", JsonPrimitive(userInput))
+                    })
+                    add(buildJsonObject {
+                        put("type", JsonPrimitive("image_url"))
+                        put("image_url", buildJsonObject { put("url", JsonPrimitive(imageDataUrl)) })
+                    })
+                })
+            }
+            else msg("user", userInput)
+        )
         val systemPrompt = buildString {
             persona?.takeIf { it.isNotBlank() }?.let {
                 append("## 人设（用户自定义，遵守其中的语气、称呼与角色设定；与安全规则冲突时以安全规则为准）\n")
@@ -243,7 +261,9 @@ class AgentLoop(
         for (i in 0 until cutoff) {
             val m = history[i].jsonObject
             val role = m["role"]?.jsonPrimitive?.contentOrNull ?: continue
-            if (role == "user" && m["content"]?.jsonPrimitive?.contentOrNull?.startsWith("[压缩]") == true) continue
+            // content 可能是多段数组（带图消息）：jsonPrimitive 直接取会抛异常，先安全转型
+            val contentStr = (m["content"] as? JsonPrimitive)?.contentOrNull
+            if (role == "user" && contentStr?.startsWith("[压缩]") == true) continue
             if (role == "tool") {
                 history[i] = buildJsonObject {
                     put("role", JsonPrimitive("tool"))
@@ -257,7 +277,7 @@ class AgentLoop(
                 history[i] = buildJsonObject {
                     put("role", JsonPrimitive(role))
                     if (role == "assistant" && tc != null) put("tool_calls", tc)
-                    put("content", JsonPrimitive("[压缩] ${m["content"]?.jsonPrimitive?.contentOrNull?.take(100) ?: ""}"))
+                    put("content", JsonPrimitive("[压缩] ${contentStr?.take(100) ?: ""}"))
                 }
             }
         }

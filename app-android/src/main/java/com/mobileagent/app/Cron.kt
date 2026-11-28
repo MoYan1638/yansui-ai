@@ -171,6 +171,10 @@ class CronTaskReceiver : BroadcastReceiver() {
 /** 重启后重排全部任务 */
 class CronBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) CronScheduler.scheduleAll(context)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            CronScheduler.scheduleAll(context)
+            AnniversaryScheduler.scheduleNext(context)
+            WeeklyRecapScheduler.scheduleNext(context)
+        }
     }
 }

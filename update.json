@@ -1,7 +1,7 @@
 {
-  "version": "0.8.44",
-  "code": 80,
-  "notes": "保存提示最终措辞：填了 Key 显示「已保存 · 模型名」，留空保存显示「已清除该Key」。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.44/yansui-ai-0.8.44-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.44/yansui-ai-0.8.44-release.apk"
+  "version": "0.8.45",
+  "code": 81,
+  "notes": "新增：纪念日提醒（每天上午9点检查，临近或当天通知）、每周回顾（周日晚自动汇总本周对话，设置页可开关）、给 AI 发图片（输入栏📷按钮，需模型支持视觉）。界面简约化：长说明收进「？」折叠，小字号统一提升，气泡宽度适配大屏。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.45/yansui-ai-0.8.45-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.45/yansui-ai-0.8.45-release.apk"
 }
