@@ -828,7 +828,7 @@ fun ChatScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Text(
-                    ModelPresets.displayName(currentModel),
+                    ModelPresets.displayName(currentModel, engine.listCustomProviders()),
                     style = MonoStyle,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

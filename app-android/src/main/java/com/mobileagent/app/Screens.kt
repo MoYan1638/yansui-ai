@@ -1514,16 +1514,21 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     providers.forEach { (name, pair) ->
                         val isAddNew = pair.first.isBlank() // 末尾「自定义…」新增入口
                         val isSavedCustom = customUrls.contains(pair.first) // 用户已保存的自定义片
-                        val sel = if (isAddNew) !usingBuiltIn else pair.first == baseUrl
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                                else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                ),
+                        // 只有内置片和新增入口按地址选中；已保存的自定义片自己跟自己选中，避免两个片同时亮
+                        val sel = if (isAddNew) baseUrl.isBlank() || (!usingBuiltIn && !customUrls.contains(baseUrl))
+                        else pair.first == baseUrl
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                            else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                        ) {
+                            // 片内一体化：文字可点切换，自定义片尾部内嵌 × 可点删除（不再外挂一个孤立按钮）
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.clickable {
                                     if (isAddNew) {
                                         // 新增：清空三行让用户填自己的 OpenAI 兼容接口
@@ -1542,17 +1547,25 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                     fontSize = 12.sp,
                                     color = if (sel) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(
+                                        start = 10.dp,
+                                        end = if (isSavedCustom) 2.dp else 10.dp,
+                                        top = 6.dp, bottom = 6.dp
+                                    )
                                 )
-                            }
-                            if (isSavedCustom) {
-                                // 自定义供应商可删除（按 baseUrl 匹配）
-                                TextButton(
-                                    onClick = { confirmDelCustom = pair.first },
-                                    modifier = Modifier.height(30.dp),
-                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)
-                                ) {
-                                    Text("×", fontSize = 15.sp, color = MaterialTheme.colorScheme.error)
+                                if (isSavedCustom) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clickable { confirmDelCustom = pair.first },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            "×",
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1967,7 +1980,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 }
                 }
 
-                SectionLabel("技能更新 · love-companion")
+                SectionLabel(
+                    "技能更新 · love-companion",
+                    "技能内容托管在 GitHub 仓库：点「检查更新」拉取最新版替换本地文件，立即生效、无需重装 App。GitHub 不通时自动切换镜像源。"
+                )
                 SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -2029,13 +2045,6 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         ) { Text("立即更新") }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "技能内容托管在 GitHub 仓库：点「检查更新」拉取最新版替换本地文件，立即生效、无需重装 App。GitHub 不通时自动切换镜像源。",
-                    style = MaterialTheme.typography.bodySmall,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 }
 
                 SectionLabel("应用更新", "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。")

@@ -115,9 +115,13 @@ object ModelPresets {
         ),
     )
 
-    /** 顶栏展示名：命中预设用预设名，否则原样显示模型 id */
-    fun displayName(model: String?): String =
-        all.firstOrNull { it.model == model }?.name ?: (model ?: "选择模型")
+    /** 顶栏展示名：命中预设用预设名；否则在自定义供应商里按模型名找自定义片名；都没有就原样显示模型 id */
+    fun displayName(model: String?, customProviders: List<com.mobileagent.app.CustomProvider> = emptyList()): String {
+        if (model == null) return "选择模型"
+        all.firstOrNull { it.model == model }?.let { return it.name }
+        customProviders.firstOrNull { it.model == model }?.let { return it.name }
+        return model
+    }
 }
 
 // ---------- 模型选择弹层 ----------
@@ -133,6 +137,8 @@ fun ModelPickerSheet(
 ) {
     var askKeyFor by remember { mutableStateOf<ModelPreset?>(null) }
     var showCustom by remember { mutableStateOf(false) }
+    // 已保存的自定义供应商：主页选择器同步展示（和设置页同一份存储）
+    val customList = remember { engine.listCustomProviders() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun pick(p: ModelPreset) {
@@ -162,9 +168,9 @@ fun ModelPickerSheet(
                 Text("选择模型", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${ModelPresets.all.size} 个内置",
+                    "${ModelPresets.all.size} 个内置" + if (customList.isEmpty()) "" else " · ${customList.size} 个自定义",
                     style = MonoStyle,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -176,6 +182,77 @@ fun ModelPickerSheet(
                     selected = p.model == currentModel,
                     onClick = { pick(p) }
                 )
+            }
+
+            // 已保存的自定义接口：一键切回，无需重新填参数
+            if (customList.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Text(
+                    "自定义",
+                    style = MonoStyle,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+                customList.forEach { cp ->
+                    val selected = cp.model == currentModel
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .background(
+                                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                                else Color.Transparent,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable {
+                                // Key 已在保存时按厂商存好（可为空，本地接口）；直接切配置
+                                val k = engine.keyFor(providerKeyOf(cp.baseUrl)) ?: ""
+                                engine.saveConfig(cp.baseUrl, k, cp.model)
+                                onSwitched()
+                                onDismiss()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .background(
+                                    brush = Brush.linearGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        )
+                                    ),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("✎", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(cp.name, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                cp.model,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (selected) {
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = "当前",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Spacer(Modifier.width(18.dp))
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(4.dp))

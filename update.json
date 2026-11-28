@@ -1,7 +1,7 @@
 {
-  "version": "0.8.47",
-  "code": 83,
-  "notes": "问号说明改为通用形态：标题右侧小问号，点击弹窗解释，不再挤在正文下方。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.47/yansui-ai-0.8.47-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.47/yansui-ai-0.8.47-release.apk"
+  "version": "0.8.48",
+  "code": 84,
+  "notes": "主页模型选择器显示已保存的自定义接口（可一键切回，顶栏也显示自定义名）；自定义供应商片改为标准形态（删除×收进片内）；技能更新说明并入标题问号。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.48/yansui-ai-0.8.48-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.48/yansui-ai-0.8.48-release.apk"
 }
