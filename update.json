@@ -1,7 +1,7 @@
 {
-  "version": "0.8.46",
-  "code": 82,
-  "notes": "细节修正：折叠说明的问号图标改用半角问号，观感更自然。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.46/yansui-ai-0.8.46-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.46/yansui-ai-0.8.46-release.apk"
+  "version": "0.8.47",
+  "code": 83,
+  "notes": "问号说明改为通用形态：标题右侧小问号，点击弹窗解释，不再挤在正文下方。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.47/yansui-ai-0.8.47-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.47/yansui-ai-0.8.47-release.apk"
 }

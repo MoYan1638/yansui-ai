@@ -137,14 +137,50 @@ private val AppEasing = CubicBezierEasing(0.22f, 0.8f, 0.3f, 1f)
 // ---------- 通用小组件（原型样式还原） ----------
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MonoStyle,
-        fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun SectionLabel(text: String, help: String? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(vertical = 10.dp)
-    )
+    ) {
+        Text(
+            text,
+            style = MonoStyle,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (help != null) {
+            // 标题右侧小问号：点击弹窗解释，正文区不再铺说明文字
+            var showHelp by remember { mutableStateOf(false) }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { showHelp = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (showHelp) {
+                AlertDialog(
+                    onDismissRequest = { showHelp = false },
+                    title = { Text(text) },
+                    text = {
+                        Text(
+                            help,
+                            style = MaterialTheme.typography.bodySmall,
+                            lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showHelp = false }) { Text("知道了") }
+                    }
+                )
+            }
+        }
+    }
 }
 
 /** 设置页分区卡片：每个板块独立描边，不再一整片文字堆在一起 */
@@ -163,47 +199,6 @@ private fun SettingsCard(content: @Composable androidx.compose.foundation.layout
     }
 }
 
-/**
- * 说明文字收进「？」折叠：默认界面只留一个问号图标，点开才展开长解释。
- * 设置页不再到处铺说明小字，保持简约。
- */
-@Composable
-private fun HelpNote(text: String) {
-    var open by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { open = !open },
-                contentAlignment = androidx.compose.ui.Alignment.Center
-            ) {
-                Text("?", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (open) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "点问号收起",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-            }
-        }
-        if (open) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text,
-                style = MaterialTheme.typography.bodySmall,
-                lineHeight = 19.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/** 描边小标签（tag/chip，原型 .tag .chip） */
 @Composable
 private fun TagChip(text: String, dim: Boolean = false, accent: Boolean = false) {
     val color = when {
@@ -1907,7 +1902,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 }
                 }
 
-                SectionLabel("后台活跃")
+                SectionLabel(
+                    "后台活跃",
+                    "白名单可防止长任务被系统冻杀（主动消息/定时任务需要）。国产 ROM（MIUI/EMUI/ColorOS 等）还需在系统设置里单独开启：自启动、后台弹出界面、锁后台。"
+                )
                 SettingsCard {
                 val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
                 // 依赖 resumeTick：从系统电池设置页返回即刷新
@@ -1936,13 +1934,9 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         ) { Text("申请白名单") }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                HelpNote(
-                    "白名单可防止长任务被系统冻杀（主动消息/定时任务需要）。国产 ROM（MIUI/EMUI/ColorOS 等）还需在系统设置里单独开启：自启动、后台弹出界面、锁后台。"
-                )
                 }
 
-                SectionLabel("命令行通道 · Shizuku（可选）")
+                SectionLabel("命令行通道 · Shizuku（可选）", "已解锁时 Agent 可执行系统命令（每次执行都会弹窗请你确认）；未解锁时其他功能照常，安装 Shizuku（adb 启动或无线调试激活）并回到本页授权后解锁。")
                 SettingsCard {
                 val shizukuState = remember(shizukuTick, resumeTick) {
                     when {
@@ -1971,13 +1965,6 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         ) { Text("授权") }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                HelpNote(
-                    if (shizukuState == "ready")
-                        "run_command 工具已可用：Agent 可通过 Shizuku 执行系统命令（每次执行都会弹窗请你确认，拒绝即取消）。"
-                    else
-                        "未解锁时 Agent 照常工作（文件/HTTP/记忆工具不受影响）。安装 Shizuku（adb 启动或无线调试激活）并回到本页授权后，命令行工具解锁；不装也不影响其他功能。"
-                )
                 }
 
                 SectionLabel("技能更新 · love-companion")
@@ -2051,7 +2038,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 )
                 }
 
-                SectionLabel("应用更新")
+                SectionLabel("应用更新", "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。")
                 SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -2095,13 +2082,9 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         ) { Text("立即安装") }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                HelpNote(
-                    "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。"
-                )
                 }
 
-                SectionLabel("纪念日提醒")
+                SectionLabel("纪念日提醒", "每天上午 9 点检查一次，临近或当天发通知提醒（纯本地计算，不消耗模型调用）。")
                 SettingsCard {
                 val anns = remember(annTick) { AnniversaryStore.all(ctx) }
                 if (anns.isEmpty()) {
@@ -2160,11 +2143,9 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.padding(top = 6.dp)
                 ) { Text("＋ 添加纪念日") }
-                Spacer(Modifier.height(6.dp))
-                HelpNote("每天上午 9 点检查一次，临近或当天发通知提醒（纯本地计算，不消耗模型调用）。")
                 }
 
-                SectionLabel("每周回顾")
+                SectionLabel("每周回顾", "开启后每周日晚自动汇总本周对话，生成一段回顾通知你，并自动保存存档。需要电池白名单配合。")
                 SettingsCard {
                 var recapOn by remember { mutableStateOf(WeeklyRecapStore.enabled(ctx)) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2180,11 +2161,9 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         recapOn = it
                     })
                 }
-                Spacer(Modifier.height(6.dp))
-                HelpNote("开启后每周日晚自动汇总本周对话，生成一段回顾通知你，并保存到 data/memory/weekly.md 存档。需要电池白名单配合。")
                 }
 
-                SectionLabel("主动任务（定时）")
+                SectionLabel("主动任务（定时）", "到点后 Agent 在后台自动执行任务，结果通过通知告诉你（如：晚安问候 / 早报 / 提醒）。需要电池白名单配合。")
                 SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -2260,10 +2239,6 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.padding(top = 6.dp)
                 ) { Text("＋ 添加主动任务") }
-                Spacer(Modifier.height(6.dp))
-                HelpNote(
-                    "到点后 Agent 在后台自动执行任务，结果通过通知告诉你（如：晚安问候 / 早报 / 提醒）。需要电池白名单配合。"
-                )
                 }
 
             }
