@@ -377,7 +377,7 @@ private fun CustomModelDialog(engine: AgentEngine, onDismiss: () -> Unit, onSave
                 )
                 OutlinedTextField(
                     value = key, onValueChange = { key = it },
-                    label = { Text("API Key（本地/免鉴权接口可留空）") }, singleLine = true,
+                    label = { Text("API Key（本地模型等可留空）") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)

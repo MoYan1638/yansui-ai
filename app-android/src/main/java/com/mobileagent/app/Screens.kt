@@ -654,7 +654,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
                     Field("MODEL", model, { model = it; testResult = null }, singleLine = true)
                     Spacer(Modifier.height(10.dp))
                     Field("API KEY", apiKey, { apiKey = it; error = null; testResult = null }, singleLine = true,
-                        hint = "任意 OpenAI 兼容接口均可；免鉴权接口（如本地模型）可留空")
+                        hint = "任意 OpenAI 兼容接口均可；不需要密钥的接口（如本地模型）可留空")
                     testResult?.let {
                         Spacer(Modifier.height(8.dp))
                         Text(it, style = MonoStyle, fontSize = 11.sp,
@@ -716,7 +716,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
                     when (step) {
                         2 -> {
                             if (baseUrl.isBlank() || model.isBlank()) {
-                                error = "接口地址和模型名必填；API Key 可留空（本地/免鉴权接口）"
+                                error = "接口地址和模型名必填；API Key 可留空（本地模型等不需要密钥的接口）"
                             } else step = 3
                         }
                         3 -> {
@@ -1535,7 +1535,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         Spacer(Modifier.height(10.dp))
                         Field("API KEY", apiKey, { apiKey = it; savedTip = false }, singleLine = true,
                             masked = true,
-                            hint = "按厂商独立加密保存；免鉴权接口（如本地模型）可留空")
+                            hint = "按厂商独立加密保存；本地模型等不需要密钥的接口可留空")
                     }
                 }
 
@@ -1569,7 +1569,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     if (savedTip) {
                         // 有 Key = 已保存；空 Key = 免鉴权模式，旧 Key 已被清掉，两种状态分别提示
                         Text(
-                            if (engine.config?.apiKey.isNullOrBlank()) "● 已清空 · 免鉴权模式"
+                            if (engine.config?.apiKey.isNullOrBlank()) "● 已清空"
                             else "● 已保存 · ${engine.config?.model}",
                             style = MonoStyle, fontSize = 11.sp,
                             color = if (engine.config?.apiKey.isNullOrBlank()) MaterialTheme.colorScheme.secondary
