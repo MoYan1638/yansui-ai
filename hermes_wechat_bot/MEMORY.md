@@ -5,7 +5,7 @@
 - 图片 base64 绝不能常驻上下文：只在当轮请求有效，onDone 后 finally 里把带图消息还原成纯文本再落检查点，否则 token 爆炸 + history.json 膨胀
 - 发图压缩：inSampleSize 粗缩 + createScaledBitmap 精缩到 1280px / JPEG 80，图片选择用 ActivityResultContracts.GetContent（SAF 免权限）
 - 纪念日提醒纯本地计算（AlarmManager 每日 09:00 + 年度日期滚动计算），不跑模型零成本；每周回顾跑模型才走 FGS 链路（复用 AgentTaskService，加 kind extra 区分）
-- UI 简约化三板斧定案：长说明收进「？」折叠（HelpNote 组件）、辅助字号统一 ≥12sp、气泡宽度 = 屏宽 × 0.82（不写死 dp）
+- UI 简约化三板斧定案：长说明放标题右侧小「?」点击弹窗（用户指定形态：问号跟标题、解释走弹窗，不塞正文下方；半角问号，不用全角）、辅助字号统一 ≥12sp、气泡宽度 = 屏宽 × 0.82（不写死 dp）
 - 措辞迭代：保存提示从「已清空·免鉴权模式」→「已保存·无密钥」→ 用户最终定「已清除该Key」——功能文案让用户选词，一次到位
 
 ## 2026-11-28 空 Key 支持免鉴权接口（v0.8.40，用户指出）
