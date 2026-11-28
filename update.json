@@ -1,7 +1,7 @@
 {
-  "version": "0.8.42",
-  "code": 78,
-  "notes": "文案优化：保存提示简化为「已保存 / 已清空」，界面不再出现「免鉴权」这类术语，相关说明改成大白话。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.42/yansui-ai-0.8.42-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.42/yansui-ai-0.8.42-release.apk"
+  "version": "0.8.43",
+  "code": 79,
+  "notes": "保存提示措辞优化：留空 Key 保存显示「已保存 · 无密钥」，与「已保存 · 模型名」统一动词，不再出现「已清空」。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.43/yansui-ai-0.8.43-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.43/yansui-ai-0.8.43-release.apk"
 }

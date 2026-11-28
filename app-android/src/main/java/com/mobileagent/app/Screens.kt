@@ -1567,9 +1567,9 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     ) { Text("保存") }
                     Spacer(Modifier.width(12.dp))
                     if (savedTip) {
-                        // 有 Key = 已保存；空 Key = 免鉴权模式，旧 Key 已被清掉，两种状态分别提示
+                        // 有 Key = 已保存 · 模型名；空 Key = 保存成功但接口不带密钥，动词统一为「已保存」
                         Text(
-                            if (engine.config?.apiKey.isNullOrBlank()) "● 已清空"
+                            if (engine.config?.apiKey.isNullOrBlank()) "● 已保存 · 无密钥"
                             else "● 已保存 · ${engine.config?.model}",
                             style = MonoStyle, fontSize = 11.sp,
                             color = if (engine.config?.apiKey.isNullOrBlank()) MaterialTheme.colorScheme.secondary
