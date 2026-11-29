@@ -137,8 +137,8 @@ object ModelPresets {
         ModelPreset(
             provider = "zhipu", name = "GLM-5.1",
             baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-5.1",
-            desc = "智谱最新旗舰，限时免费", window = "128K",
-            badges = listOf("新", "免费")
+            desc = "智谱最新旗舰", window = "128K",
+            badges = listOf("新")
         ),
         ModelPreset(
             provider = "zhipu", name = "GLM-4.7",
@@ -155,8 +155,8 @@ object ModelPresets {
         ModelPreset(
             provider = "zhipu", name = "GLM-4.6V Flash",
             baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6v-flash",
-            desc = "智谱视觉版，永久免费", window = "128K",
-            badges = listOf("免费"), vision = true
+            desc = "智谱视觉版，轻快够用", window = "128K",
+            vision = true
         ),
         // 通义千问
         ModelPreset(
