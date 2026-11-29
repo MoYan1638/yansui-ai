@@ -1,5 +1,17 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-29 设置页分类导航（v0.8.65）
+- 用户要设置页按分类组织：主页只显示分类入口，点进去才是该类详情页。先搭结构，视觉后面逐个优化
+- 5 类：模型与接口(section0) / 对话与记忆(section1=会话+人设记忆两块) / 数据与备份(section2) / 系统与权限(section3=后台活跃+Shizuku+技能更新) / 更新与自动化(section4=应用更新+每周回顾+主动任务)
+- 实现要点（**大 Composable 重构的通用手法**）：
+  - 只加一个 `currentSection` (rememberSaveable, -1=主页) 控制渲染，**所有状态/effect/dialog 留在 SettingsScreen 顶层不动**——下载进度、权限刷新、备份等后台状态跨页不丢，且避免把几十个状态拆到子函数传参
+  - 分区代码**不重排**，只在外层用 `if (section == N) {}` 包裹；同一类多块（对话与记忆的会话/人设记忆）用两个独立 if 同号，Compose 顺序渲染时都会显示
+  - 主页/详情页用 `AnimatedContent(targetState=currentSection)` + slideInHorizontally/fadeIn 横滑切换
+  - 详情页返回：`androidx.activity.compose.BackHandler(enabled = currentSection >= 0) { currentSection = -1 }` 拦截系统返回键回主页，不退出 App；顶栏另有 ‹ 返回按钮
+  - 分类元数据 `settingsSections` 用 `listOf(标题 to 副标题)` 顶层 val，主页 forEachIndexed 渲染入口卡
+- 坑：`rememberSaveable` + `mutableIntStateOf` 已在 Screens.kt import；BackHandler 用全限定名 `androidx.activity.compose.BackHandler` 免加 import
+- 规则：**重构超大 Composable 做导航时，优先加一个 section 状态 + 条件包裹原分区，别真的把代码拆成多个函数**——状态全留顶层，改动最小、最安全、后台状态不丢
+
 ## 2026-11-29 视觉质感升级（v0.8.64）+ 待做功能方案
 - 用户嫌 UI"没质感、很普通"。诊断根因：气泡/设置卡/弹窗/菜单全靠 1dp 描边撑平面块、无材质层次；字重全 Normal 无对比；圆角小且碎(4/10dp 混用)；真玻璃只在底栏/输入栏，主内容区纯色描边=两套语言拼一起
 - 给了三方向（排版质感/光感玻璃/色调层次），选「排版+色调」合做，**用户明确要求保留液态玻璃**
