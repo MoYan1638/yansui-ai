@@ -1,5 +1,10 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-30 Obsidian 库定位重申（用户指示）
+- 用户明确：**本地 Obsidian 库就是 AI 的专属知识库，重要信息/结论/项目进展/代码笔记要主动记进去**——与 CONTEXT.md「任务沉淀」规则一致，且语气是加强版：不等提醒、主动整理
+- 本轮已沉淀：`项目/言岁AI.md`（主档：状态/发版流程/技术速查/对外边界/事故复盘）、`项目/言岁AI/官网与Vercel部署.md`（含 Vercel token，本库不推公开仓库所以可存密钥）、仓库台账更新至 7 个公开仓库、用户偏好补 4 条决策
+- 分工再确认：MEMORY.md = 追加式原始日志（随 mobile-agent 仓库推公开，**禁放密钥**）；Obsidian vault = 分类主档 + 密钥/敏感信息存放地（仅本地）
+
 ## 2026-11-30 官网上线：yansui.moyan06.icu（Vercel）
 - 落地页独立仓库 **github.com/MoYan1638/yansui-landing**（index.html + icon.png + vercel.json；`mobile-agent/landing/` 同步留档），Vercel 项目名 yansui-landing
 - 域名解析：DNSPod CNAME `yansui → cname.vercel-dns.com`（不是 A 记录；A 要固定 IPv4，Vercel 靠 CNAME 路由）；证书由 Vercel 在 DNS 生效后自动签发
