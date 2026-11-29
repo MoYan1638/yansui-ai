@@ -1,7 +1,7 @@
 {
-  "version": "0.8.58",
-  "code": 94,
-  "notes": "修复输入栏选图后溢出：多行时玻璃胶囊圆弧随高度膨胀把内容挤出，改为固定圆角矩形，单行仍是胶囊。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.58/yansui-ai-0.8.58-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.58/yansui-ai-0.8.58-release.apk"
+  "version": "0.8.59",
+  "code": 95,
+  "notes": "图片预览拆成独立胶囊，不再撑高输入框；支持一次选择多张图片（最多 9 张）一起发送。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.59/yansui-ai-0.8.59-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.59/yansui-ai-0.8.59-release.apk"
 }

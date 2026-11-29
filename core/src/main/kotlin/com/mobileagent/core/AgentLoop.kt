@@ -140,22 +140,31 @@ class AgentLoop(
 
     /**
      * 单次任务：把用户输入加入历史并循环到模型给出最终回答。
-     * imageDataUrl 非空时用户消息改为多段 content（text + image_url），走多模态协议；
+     * 带图时用户消息改为多段 content（text + 若干 image_url），走多模态协议；
      * 任务结束后由 App 层把图片从历史中剥离，避免 base64 永久驻留上下文和检查点文件。
      */
-    fun run(userInput: String, history: MutableList<JsonElement>, imageDataUrl: String? = null): String {
+    fun run(
+        userInput: String,
+        history: MutableList<JsonElement>,
+        imageDataUrl: String? = null,
+        /** 多张图的 data URL（优先于单张 imageDataUrl，兼容旧调用点） */
+        imageDataUrls: List<String> = emptyList()
+    ): String {
+        val urls = imageDataUrls.ifEmpty { imageDataUrl?.let { listOf(it) } ?: emptyList() }
         history.add(
-            if (imageDataUrl != null) buildJsonObject {
+            if (urls.isNotEmpty()) buildJsonObject {
                 put("role", JsonPrimitive("user"))
                 put("content", buildJsonArray {
                     add(buildJsonObject {
                         put("type", JsonPrimitive("text"))
                         put("text", JsonPrimitive(userInput))
                     })
-                    add(buildJsonObject {
-                        put("type", JsonPrimitive("image_url"))
-                        put("image_url", buildJsonObject { put("url", JsonPrimitive(imageDataUrl)) })
-                    })
+                    urls.forEach { url ->
+                        add(buildJsonObject {
+                            put("type", JsonPrimitive("image_url"))
+                            put("image_url", buildJsonObject { put("url", JsonPrimitive(url)) })
+                        })
+                    }
                 })
             }
             else msg("user", userInput)

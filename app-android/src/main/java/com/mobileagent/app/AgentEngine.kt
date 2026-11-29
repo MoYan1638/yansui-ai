@@ -124,10 +124,12 @@ class AgentEngine(
         skills = SkillLoader.loadAll(skillsDir).map { SkillLoader.applyGate(it, root) }
     }
 
-    /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI。imageBase64 非空时走多模态 */
+    /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI。带图时走多模态，支持一次多张 */
     fun send(
         input: String,
         imageBase64: String? = null,
+        /** 多张图的 base64（优先于单张 imageBase64，兼容旧调用点） */
+        imageBase64s: List<String> = emptyList(),
         onToolStart: (name: String, args: String) -> Unit,
         onToolCall: (name: String, args: String, result: String) -> Unit,
         onDone: (reply: String, rounds: Int, tokensIn: Int, tokensOut: Int) -> Unit,
@@ -157,7 +159,10 @@ class AgentEngine(
                 memoryFile = memoryDir.resolve("memory.md"), // 记忆索引注入
                 persona = persona().takeIf { it.isNotBlank() } // 用户自定义人设注入
             )
-            val reply = loop.run(input, history, imageDataUrl = imageBase64?.takeIf { it.isNotBlank() }?.let { "data:image/jpeg;base64,$it" })
+            val imageUrls = imageBase64s.ifEmpty { imageBase64?.let { listOf(it) } ?: emptyList() }
+                .filter { it.isNotBlank() }
+                .map { "data:image/jpeg;base64,$it" }
+            val reply = loop.run(input, history, imageDataUrls = imageUrls)
             onDone(reply, loop.lastRounds, loop.lastTokensIn, loop.lastTokensOut)
         } catch (e: Exception) {
             onFailed(e.message ?: e.javaClass.simpleName)
@@ -176,12 +181,12 @@ class AgentEngine(
         for (i in history.indices) {
             val obj = history[i] as? JsonObject ?: continue
             val content = obj["content"] as? JsonArray ?: continue
-            val text = content.joinToString("\n") { part ->
-                (part as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull ?: ""
-            }
+            val text = content.mapNotNull { part ->
+                (part as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            }.joinToString("\n")
             history[i] = buildJsonObject {
                 put("role", JsonPrimitive("user"))
-                put("content", JsonPrimitive(text.ifBlank { "（这张图片已看过）" }))
+                put("content", JsonPrimitive(text.ifBlank { "（图片已看过）" }))
             }
         }
     }

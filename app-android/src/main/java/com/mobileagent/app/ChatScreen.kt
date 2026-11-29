@@ -35,7 +35,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +91,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -131,6 +134,12 @@ private sealed interface ChatItem {
 private val FailColor = Color(0xFFE05A5A)
 
 // ---------- 多模态发图：解码缩放 + 压缩为 JPEG base64（OpenAI 兼容多模态协议） ----------
+
+/** 待发送的一张图：原 Uri + 异步解码出的缩略图 */
+private data class PendingImage(val uri: Uri, val thumb: Bitmap? = null)
+
+/** 单次最多带几张图，避免一次选满相册把请求撑爆 */
+private const val MAX_PENDING_IMAGES = 9
 
 /** 解码图片并缩到 maxDim 以内（inSampleSize 粗缩后精确缩放）；失败返回 null */
 private fun decodeScaledBitmap(ctx: Context, uri: Uri, maxDim: Int): Bitmap? {
@@ -586,9 +595,8 @@ fun ChatScreen(
     var menuIdx by remember { mutableStateOf(-1) } // 长按浮出菜单的 items 下标（-1 无）
     var quotedText by remember { mutableStateOf<String?>(null) } // 追问引用的上文（输入框中显为引用条）
     var clearTarget by remember { mutableStateOf(-1) } // 「清除」待确认的 items 下标
-    // 多模态：待发送的图片（Uri + 缩略图），随下一条消息发出，发出即清
-    var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
-    var pendingThumb by remember { mutableStateOf<Bitmap?>(null) }
+    // 多模态：待发送的图片列表（Uri + 缩略图），随下一条消息发出，发出即清
+    var pendingImages by remember { mutableStateOf<List<PendingImage>>(emptyList()) }
     val main = remember { Handler(Looper.getMainLooper()) }
     val ctxRef = LocalContext.current
     val focusRequester = remember { FocusRequester() }
@@ -604,15 +612,20 @@ fun ChatScreen(
     val clipboard = ctxRef.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val listState = rememberLazyListState()
 
-    // 图片选择：SAF 系统选择器（免存储权限）；选中后异步解码缩略图供预览
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            pendingImageUri = uri
-            pendingThumb = null
-            Thread {
-                val thumb = runCatching { decodeScaledBitmap(ctxRef, uri, 320) }.getOrNull()
-                main.post { pendingThumb = thumb }
-            }.start()
+    // 图片选择：SAF 系统多选（免存储权限）；选中后异步解码缩略图供预览
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) {
+            val room = (MAX_PENDING_IMAGES - pendingImages.size).coerceAtLeast(0)
+            val added = uris.distinctBy { it.toString() }.take(room).map { PendingImage(it) }
+            if (added.isNotEmpty()) pendingImages = pendingImages + added
+            added.forEach { pi ->
+                Thread {
+                    val thumb = runCatching { decodeScaledBitmap(ctxRef, pi.uri, 320) }.getOrNull()
+                    main.post {
+                        pendingImages = pendingImages.map { if (it.uri == pi.uri) it.copy(thumb = thumb) else it }
+                    }
+                }.start()
+            }
         }
     }
 
@@ -696,33 +709,34 @@ fun ChatScreen(
 
     fun send() {
         val text = input.trim()
-        val hasImage = pendingImageUri != null
+        val imgs = pendingImages
+        val hasImage = imgs.isNotEmpty()
         if ((text.isEmpty() && !hasImage) || running) return
         if (currentModel == null) { showPicker = true; return } // 未连接模型：先把选模型弹层弹出来
         val quote = quotedText?.trim()?.takeIf { it.isNotBlank() }
-        val imgUri = pendingImageUri
+        val tag = if (imgs.size > 1) "[图片×${imgs.size}]" else "[图片]"
         val displayText = when {
-            hasImage && text.isNotEmpty() -> "[图片] $text"
-            hasImage -> "[图片]"
+            hasImage && text.isNotEmpty() -> "$tag $text"
+            hasImage -> tag
             else -> text
         }
         // 引用上文时给模型带上出处；纯发图无文字时给个默认指令
-        val prompt = if (quote == null) text.ifBlank { "帮我看看这张图片" }
-            else "（引用上文：${quote.take(500)}）\n\n${text.ifBlank { "帮我看看这张图片" }}"
+        val imageHint = if (imgs.size > 1) "帮我看看这些图片" else "帮我看看这张图片"
+        val prompt = if (quote == null) text.ifBlank { imageHint }
+            else "（引用上文：${quote.take(500)}）\n\n${text.ifBlank { imageHint }}"
         input = ""
         quotedText = null
-        pendingImageUri = null
-        pendingThumb = null
+        pendingImages = emptyList()
         running = true
         items += ChatItem.User(displayText, quote)
         engine.beginTurn(displayText, quote) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
         var toolSeq = 0
         Thread {
-            // 图片压缩放发送线程：主线程只管 UI；解码失败降级为纯文字发送
-            val imgB64 = imgUri?.let { imageToBase64(ctxRef, it) }
+            // 图片压缩放发送线程：主线程只管 UI；解码失败的那张自动跳过
+            val imgB64s = imgs.mapNotNull { imageToBase64(ctxRef, it.uri) }
             engine.send(
                 input = prompt,
-                imageBase64 = imgB64,
+                imageBase64s = imgB64s,
                 onToolStart = { name, args ->
                     main.post {
                         items += ChatItem.Tool(++toolSeq, name, args.take(60), running = true, ok = true, result = "")
@@ -1010,6 +1024,81 @@ fun ChatScreen(
                 .padding(start = 10.dp, end = 10.dp, bottom = 8.dp + bottomInset),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // 待发送图片：独立胶囊，不再挤在输入框外壳里；多张缩略图横向排列，各自可删
+            AnimatedVisibility(
+                visible = pendingImages.isNotEmpty(),
+                enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (darkTheme) Color(0xFF1B1E23) else Color.White.copy(alpha = 0.94f),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            pendingImages.forEach { pi ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    if (pi.thumb != null) {
+                                        Image(
+                                            bitmap = pi.thumb.asImageBitmap(),
+                                            contentDescription = "待发送图片",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.55f))
+                                            .clickable {
+                                                pendingImages = pendingImages.filterNot { it.uri == pi.uri }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("✕", fontSize = 10.sp, color = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "${pendingImages.size} 张",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { pendingImages = emptyList() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("✕", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1017,10 +1106,10 @@ fun ChatScreen(
                         if (realGlass) {
                             Modifier.drawBackdrop(
                                 backdrop = backdrop,
-                                // 单行用胶囊；有图片预览/引用条时框被撑高，胶囊圆弧会随高度膨胀把内容挤出弧线，
-                                // 改用固定圆角矩形，圆角不随高度变大
+                                // 单行用胶囊；有引用条时框被撑高，胶囊圆弧会随高度膨胀把内容挤出弧线，
+                                // 改用固定圆角矩形（图片已拆成独立胶囊，不再撑高这里）
                                 shape = {
-                                    if (pendingImageUri == null && quotedText == null) Capsule()
+                                    if (quotedText == null) Capsule()
                                     else RoundedCornerShape(22.dp)
                                 },
                                 effects = {
@@ -1071,48 +1160,6 @@ fun ChatScreen(
             }
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    // 待发送图片预览条：随发送或取消后滑出
-                    AnimatedVisibility(
-                        visible = pendingImageUri != null,
-                        enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
-                        exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 14.dp, end = 8.dp, top = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            pendingThumb?.let { thumb ->
-                                Image(
-                                    bitmap = thumb.asImageBitmap(),
-                                    contentDescription = "待发送图片预览",
-                                    modifier = Modifier.height(52.dp)
-                                )
-                            } ?: Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                "图片已选择，随下一条消息一起发送",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable { pendingImageUri = null; pendingThumb = null },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("✕", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
                     // 引用条：被引用的上文 + × 取消引用；滑入滑出动画
                     AnimatedVisibility(
                         visible = quotedText != null,
@@ -1210,15 +1257,15 @@ fun ChatScreen(
                     val sendScale by animateFloatAsState(if (sendPressed) 0.88f else 1f, label = "sendScale")
                     Surface(
                         onClick = { send() },
-                        enabled = !running && (input.isNotBlank() || pendingImageUri != null),
+                        enabled = !running && (input.isNotBlank() || pendingImages.isNotEmpty()),
                         interactionSource = sendInteraction,
                         shape = RoundedCornerShape(9.dp),
-                        color = if (running || (input.isBlank() && pendingImageUri == null)) MaterialTheme.colorScheme.surfaceVariant
+                        color = if (running || (input.isBlank() && pendingImages.isEmpty())) MaterialTheme.colorScheme.surfaceVariant
                         else MaterialTheme.colorScheme.primary,
                         modifier = Modifier
                             .padding(4.dp)
                             .shadow(
-                                elevation = if (running || input.isBlank()) 0.dp else 9.dp,
+                                elevation = if (running || (input.isBlank() && pendingImages.isEmpty())) 0.dp else 9.dp,
                                 shape = RoundedCornerShape(9.dp),
                                 clip = false,
                                 ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
@@ -1233,7 +1280,7 @@ fun ChatScreen(
                             "↑",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (running || (input.isBlank() && pendingImageUri == null)) MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (running || (input.isBlank() && pendingImages.isEmpty())) MaterialTheme.colorScheme.onSurfaceVariant
                             else Color(0xFF101215),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                         )
