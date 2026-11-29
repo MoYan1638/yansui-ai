@@ -104,6 +104,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -347,6 +352,7 @@ private fun Bubble(
     isUser: Boolean,
     quote: String? = null,
     thumbs: List<String> = emptyList(),
+    onThumbTap: (String) -> Unit = {},
     menuOpen: Boolean = false,
     onLongPress: () -> Unit = {},
     onDismissMenu: () -> Unit = {},
@@ -419,7 +425,7 @@ private fun Bubble(
                         modifier = Modifier.padding(start = 15.dp, end = 15.dp, top = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        thumbs.take(4).forEach { SentThumb(it) }
+                        thumbs.take(4).forEach { SentThumb(it, onClick = { onThumbTap(it) }) }
                     }
                 }
                 Text(
@@ -464,7 +470,7 @@ private fun Bubble(
 
 /** 已发图缩略图：从落盘文件异步解码（文件被系统清了就显示占位块，不炸） */
 @Composable
-private fun SentThumb(path: String, size: Dp = 84.dp) {
+private fun SentThumb(path: String, size: Dp = 84.dp, onClick: () -> Unit = {}) {
     var bmp by remember(path) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(path) {
         bmp = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
@@ -474,6 +480,12 @@ private fun SentThumb(path: String, size: Dp = 84.dp) {
             .size(size)
             .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            // 点击全屏预览（长按穿透给气泡菜单，不吃掉 long-press）
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
     ) {
         bmp?.let {
             Image(
@@ -482,6 +494,62 @@ private fun SentThumb(path: String, size: Dp = 84.dp) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+    }
+}
+
+// ---------- 已发图片全屏预览（黑底沉浸 + 双指缩放/拖动，点按关闭） ----------
+
+@Composable
+private fun ImagePreviewDialog(path: String, onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        var bmp by remember(path) { mutableStateOf<Bitmap?>(null) }
+        LaunchedEffect(path) {
+            bmp = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+        }
+        // 入场淡入
+        val enter = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { enter.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+        var scale by remember(path) { mutableStateOf(1f) }
+        var offset by remember(path) { mutableStateOf(Offset.Zero) }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.92f * enter.value))
+                // 双指缩放 + 单指拖动（放大后）；点按关闭交给 clickable
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 5f)
+                        offset = if (scale > 1f) offset + pan else Offset.Zero
+                        if (scale <= 1f) offset = Offset.Zero
+                    }
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            bmp?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = "图片预览",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = enter.value
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset.x
+                            translationY = offset.y
+                        }
+                )
+            } ?: CircularProgressIndicator(color = Color.White.copy(alpha = 0.6f))
         }
     }
 }
@@ -692,6 +760,7 @@ fun ChatScreen(
     var menuIdx by remember { mutableStateOf(-1) } // 长按浮出菜单的 items 下标（-1 无）
     var quotedText by remember { mutableStateOf<String?>(null) } // 追问引用的上文（输入框中显为引用条）
     var clearTarget by remember { mutableStateOf(-1) } // 「清除」待确认的 items 下标
+    var previewPath by remember { mutableStateOf<String?>(null) } // 全屏图片预览的文件路径
     // 多模态：待发送的图片列表（Uri + 缩略图），随下一条消息发出，发出即清
     var pendingImages by remember { mutableStateOf<List<PendingImage>>(emptyList()) }
     val main = remember { Handler(Looper.getMainLooper()) }
@@ -1077,6 +1146,7 @@ fun ChatScreen(
                             isUser = true,
                             quote = m.quote,
                             thumbs = m.imageFiles,
+                            onThumbTap = { previewPath = it },
                             menuOpen = menuIdx == idx,
                             onLongPress = { menuIdx = idx },
                             onDismissMenu = { menuIdx = -1 },
@@ -1539,6 +1609,11 @@ fun ChatScreen(
                 TextButton(onClick = { viewingSession = null }) { Text("关闭") }
             }
         )
+    }
+
+    // 已发图片全屏预览：黑底 + 双指缩放/拖动，点按任意处关闭
+    previewPath?.let { path ->
+        ImagePreviewDialog(path = path, onDismiss = { previewPath = null })
     }
 
     // 「清除（含上下文）」确认：不可恢复，明确告知后果

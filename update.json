@@ -1,7 +1,7 @@
 {
-  "version": "0.8.73",
-  "code": 109,
-  "notes": "图片预览修复：三层解码兜底（云图占位可出图）、发送气泡显示缩略图、解码失败明确提示。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.73/yansui-ai-0.8.73-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.73/yansui-ai-0.8.73-release.apk"
+  "version": "0.8.74",
+  "code": 110,
+  "notes": "已发图片支持点击全屏预览：双指缩放、拖动查看细节，点按关闭。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.74/yansui-ai-0.8.74-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.74/yansui-ai-0.8.74-release.apk"
 }
