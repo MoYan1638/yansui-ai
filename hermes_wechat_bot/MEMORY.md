@@ -1,5 +1,16 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-30 落地页刷新跑到详情页：浏览器 scroll restoration
+- 现象：在详情区刷新页面，回到的是详情区而不是首屏顶部。不是锚点残留，是浏览器默认 `history.scrollRestoration = 'auto'`（Chrome/Edge 会记住刷新前的滚动位置）
+- 修法：单屏首屏类落地页统一加 `history.scrollRestoration = 'manual'` + `window.addEventListener('load', () => window.scrollTo(0, 0))`；锚点跳转（#details）不受影响，锚点导航时手动滚动由 `html { scroll-behavior: smooth }` 接管
+- 注意：file:// 本地预览同样会触发，别误判为代码 bug
+
+## 2026-11-30 落地页布局与文案边界（love 版骨架）
+- 落地页 `landing/index.html` 按用户要求重排为 love.moyan06.icu 同款骨架：无导航、满屏 100svh 垂直居中首屏 = 徽章胶囊（发光圆点）→ 大标题 → 品牌语行（关键词青色高亮）→ 功能副行 → 免责小字 → 双按钮（立即下载主按钮 + 了解详情幽灵按钮锚点平滑滚动到 #details 详情区）；下滚才是特性卡 + 模型芯片 + 页脚
+- PC 端密度经两轮收紧：Logo 56px、标题 clamp(26px,3vw,32px)、间距组件同步降档——用户对 PC 大字号敏感，落地页默认就按紧凑精致做
+- 对外文案边界（用户明确）：① 不提「液态玻璃」卖点 ② 不宣传 GitHub/开源（方案 A：仓库公开但低调，下载按钮背后仍走 GitHub Release + gh-proxy，页面上无任何源码入口）③ 「自带 API Key」有歧义（像附赠 Key），改说「接入你自己的 API Key」
+- 品牌语定稿：「言赴岁安 · 让AI常伴」，启动页/App 介绍卡/关于面板/落地页四处统一
+
 ## 2026-11-30 品牌语与落地页（保持公开/方案 A）
 - **品牌语定稿：「言赴岁安 · 让AI常伴」**——此前定稿写在 Splash.kt，用户提醒"你忘了之前定的吗"才想起来；已统一到设置介绍卡 + 关于面板（v0.8.70）。**规则：App 文案改前先查 Splash.kt 和 MEMORY 里的品牌资产，别再自创标语**
 - **开源决策：方案 A（保持公开但低调）**——不放源码入口、不宣传 GitHub；落地页撤掉导航 GH 链接和"查看全部版本"按钮，只留下载按钮（JS 从 GitHub API 自动取最新 Release APK 直链走 gh-proxy，发新版不用改落地页）。仓库转私有会导致 gh-proxy/update.json/Release 下载全失效，不可行
