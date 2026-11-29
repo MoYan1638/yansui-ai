@@ -20,6 +20,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -1631,11 +1633,24 @@ fun SettingsScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Image(
-                                painter = painterResource(R.mipmap.ic_launcher),
-                                contentDescription = "言岁AI 图标",
-                                modifier = Modifier.size(34.dp)
-                            )
+                            // 用 PackageManager 拿系统渲染好的应用图标位图：R.mipmap.ic_launcher 在 API26+
+                            // 解析为 AdaptiveIcon XML，painterResource 不支持、直接抛 IllegalArgumentException（v0.8.68 全量闪退的根因）
+                            val appIcon = remember {
+                                try {
+                                    ctx.packageManager.getApplicationIcon(ctx.packageName).toBitmap()
+                                } catch (_: Throwable) {
+                                    null
+                                }
+                            }
+                            if (appIcon != null) {
+                                Image(
+                                    bitmap = appIcon.asImageBitmap(),
+                                    contentDescription = "言岁AI 图标",
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            } else {
+                                Text("言", fontSize = 17.sp, color = MaterialTheme.colorScheme.primary)
+                            }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(

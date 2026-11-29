@@ -1,7 +1,7 @@
 {
-  "version": "0.8.68",
-  "code": 104,
-  "notes": "UI 现代化整备：配色补齐 5 级层次色（卡片/输入底/悬浮层各有自己的层，靠色差浮起不靠线框）；强调色降半档饱和更沉稳（色相不变）；全 App 圆角归档为统一节奏（小件 8/中件 12/卡片 16/大件 22）；20+ 处硬线框描边软化为半透明细描边；按钮、排版层级统一柔和。另修复底部导航选中气泡偏高 4dp 的问题。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.68/yansui-ai-0.8.68-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.68/yansui-ai-0.8.68-release.apk"
+  "version": "0.8.69",
+  "code": 105,
+  "notes": "紧急修复 v0.8.68 打开即闪退：设置主页介绍卡的应用图标使用了 AdaptiveIcon XML，部分设备上 painterResource 不支持导致启动崩溃；已改为从系统读取应用图标位图，启动即崩的问题解决。v0.8.68 的其余改动（配色层级/圆角归档/去硬描边/导航气泡对齐）保留。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.69/yansui-ai-0.8.69-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.69/yansui-ai-0.8.69-release.apk"
 }
