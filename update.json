@@ -1,7 +1,7 @@
 {
   "version": "0.8.74",
   "code": 110,
-  "notes": "已发图片支持点击全屏预览：双指缩放、拖动查看细节，点按关闭。",
+  "notes": "已发图片支持点击全屏预览：加载高清原图（最长边2048），双指缩放、拖动查看细节，点按关闭。",
   "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.74/yansui-ai-0.8.74-release.apk",
   "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.74/yansui-ai-0.8.74-release.apk"
 }

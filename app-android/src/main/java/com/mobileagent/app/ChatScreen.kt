@@ -123,6 +123,7 @@ import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.shapes.Capsule
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** 会话流条目：用户气泡 / Agent 气泡 / 工具执行卡片（原型三态）/ meta 行 */
@@ -214,12 +215,27 @@ private fun thumbDir(ctx: Context): java.io.File =
     java.io.File(ctx.filesDir, "img_cache").apply { mkdirs() }
 
 /** 缩略图写文件（JPEG q72，320px 约 20~40KB）；超过 300 张自动清最旧的 100 张 */
-private fun writeThumbFile(ctx: Context, bmp: Bitmap, turnId: Long, index: Int): String? = runCatching {
-    val f = java.io.File(thumbDir(ctx), "t${turnId}_$index.jpg")
-    f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 72, it) }
+/** 通用图片落盘：prefix 区分缩略图(t)与高清预览图(f)，供全屏预览按命名约定反查 */
+private fun writeImageFile(ctx: Context, bmp: Bitmap, turnId: Long, index: Int, prefix: String, quality: Int): String? = runCatching {
+    val f = java.io.File(thumbDir(ctx), "${prefix}${turnId}_$index.jpg")
+    f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, quality, it) }
     thumbDir(ctx).listFiles()?.sortedBy { it.name }?.takeIf { it.size > 300 }?.take(100)?.forEach { it.delete() }
     f.absolutePath
 }.getOrNull()
+
+private fun writeThumbFile(ctx: Context, bmp: Bitmap, turnId: Long, index: Int) =
+    writeImageFile(ctx, bmp, turnId, index, "t", 72)
+
+/** 高清预览图：全屏查看用，写入失败不影响发送 */
+private fun writeFullFile(ctx: Context, bmp: Bitmap, turnId: Long, index: Int) =
+    writeImageFile(ctx, bmp, turnId, index, "f", 88)
+
+/** 由缩略图路径反查同轮次的高清预览图；不存在（旧消息/写入失败）则回退缩略图 */
+private fun fullPreviewPath(thumbPath: String): String = runCatching {
+    val f = java.io.File(thumbPath)
+    val full = java.io.File(f.parent, f.name.replaceFirst("t", "f"))
+    if (full.exists()) full.absolutePath else thumbPath
+}.getOrDefault(thumbPath)
 
 // ---------- 长按菜单（参照豆包形态：贴气泡浮出的卡片＝图标快捷行 + 竖排列表，危险项红字垫底） ----------
 
@@ -507,8 +523,19 @@ private fun ImagePreviewDialog(path: String, onDismiss: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         var bmp by remember(path) { mutableStateOf<Bitmap?>(null) }
-        LaunchedEffect(path) {
-            bmp = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+        // 优先加载同轮次的高清预览图（f 前缀），旧消息/未生成时回退缩略图
+        val loadPath = remember(path) { fullPreviewPath(path) }
+        LaunchedEffect(loadPath) {
+            bmp = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(loadPath) }.getOrNull() }
+            // 点开时高清版可能还在后台落盘：先显缩略图，稍后重查一次，有就无缝换高清
+            if (loadPath == path) {
+                delay(1200)
+                val fp = fullPreviewPath(path)
+                if (fp != path) {
+                    val hi = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(fp) }.getOrNull() }
+                    if (hi != null) bmp = hi
+                }
+            }
         }
         // 入场淡入
         val enter = remember { Animatable(0f) }
@@ -905,12 +932,21 @@ fun ChatScreen(
         Thread {
             // 图片压缩放发送线程：主线程只管 UI；解码失败的那张自动跳过
             val imgB64s = imgs.mapNotNull { imageToBase64(ctxRef, it.uri) }
+            // 高清预览图落盘（最长边 2048 / JPEG 88）：全屏预览用，不阻塞 UI，失败不影响发送
+            imgs.forEachIndexed { i, pi ->
+                runCatching {
+                    decodeScaledBitmap(ctxRef, pi.uri, 2048)?.let { writeFullFile(ctxRef, it, turnId, i) }
+                }
+            }
             // 主线程没解出缩略图的，这里用三层兜底再试一次（成功就补写文件并回填气泡）
             imgs.forEachIndexed { i, pi ->
                 if (thumbFiles[i] == null) {
                     val retry = runCatching { decodeScaledBitmap(ctxRef, pi.uri, 320) }.getOrNull()
                     if (retry != null) {
                         val path = writeThumbFile(ctxRef, retry, turnId, i)
+                        runCatching {
+                            decodeScaledBitmap(ctxRef, pi.uri, 2048)?.let { writeFullFile(ctxRef, it, turnId, i) }
+                        }
                         if (path != null) main.post {
                             (items.getOrNull(userItemIdx) as? ChatItem.User)?.let { u ->
                                 items[userItemIdx] = u.copy(imageFiles = u.imageFiles + path)
