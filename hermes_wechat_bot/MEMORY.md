@@ -163,6 +163,12 @@
 - 查证要点：智谱 glm-4v/glm-4.5v 已在 2026-10 下架勿用，视觉用 glm-4.6v / glm-4.6v-flash；qwen3-vl-plus/flash/max 为新旗舰，qwen-vl-max 旧版仍在售
 - 发包前 lintRelease 零 Error，SSH/直推后 gh release create v0.8.52 已发
 
+## 2026-11-29 模型列表按供应商分组（v0.8.53）
+- 需求：用户「相同供应商的放一起啊」——上一版新增模型全堆在末尾，DeepSeek 纯文本在开头 / 看图在中间 / V4 在末尾，散了
+- 修复：ModelPresets.all 重排为按 provider 连续分组（DeepSeek→Kimi→智谱→通义→MiniMax→硅基流动），组内纯文本在前视觉在后；新增 providerLabel() 映射厂商中文名
+- 分段坑：弹层有纯文本/多模态 FilterChip 切换，shown = all.filter{vision==visionOnly}。同一厂商的行可能跨两个分段，分组小标题必须基于过滤后的 shown 用 forEachIndexed 比较「上一个的 provider」来插入，不能基于 all 全量分组（否则某段里厂商标题缺失或错位）
+- 保持每组内顺序稳定靠 all 的物理排序，不额外 sortBy（sortBy 会把纯文本/视觉打乱）
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
