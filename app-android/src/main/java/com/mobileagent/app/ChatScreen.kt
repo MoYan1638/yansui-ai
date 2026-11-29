@@ -60,7 +60,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -1299,7 +1298,7 @@ fun ChatScreen(
     // 历史会话列表（新话题归档后在这里回看）
     if (showHistory) {
         val sessions = remember(showHistory) { engine.archivedSessions() }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showHistory = false },
             title = { Text("历史会话") },
             text = {
@@ -1351,7 +1350,7 @@ fun ChatScreen(
     // 查看某条历史会话（只读）
     viewingSession?.let { s ->
         val msgs = remember(s.id) { engine.sessionChat(s.id) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { viewingSession = null },
             title = {
                 Text(
@@ -1378,7 +1377,7 @@ fun ChatScreen(
 
     // 「清除（含上下文）」确认：不可恢复，明确告知后果
     clearTarget.takeIf { it >= 0 }?.let { idx ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { clearTarget = -1 },
             title = { Text("清除这条消息？") },
             text = {
@@ -1401,7 +1400,7 @@ fun ChatScreen(
 
     // 敏感操作确认（原型：允许执行 / 拒绝）
     pendingConfirm?.let { (cmd, respond) ->
-        androidx.compose.material3.AlertDialog(
+        AppDialog(
             onDismissRequest = { respond(false); pendingConfirm = null },
             title = { Text("敏感操作待确认") },
             text = {

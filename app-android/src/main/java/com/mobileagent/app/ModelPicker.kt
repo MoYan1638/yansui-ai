@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -395,7 +394,7 @@ private fun Badge(text: String, highlighted: Boolean) {
 @Composable
 private fun ApiKeyDialog(preset: ModelPreset, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var key by remember { mutableStateOf("") }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("连接 ${preset.name}") },
         text = {
@@ -437,7 +436,7 @@ private fun CustomModelDialog(engine: AgentEngine, onDismiss: () -> Unit, onSave
     var model by remember { mutableStateOf(engine.config?.model ?: "") }
     var key by remember { mutableStateOf(engine.config?.apiKey ?: "") }
 
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("自定义模型") },
         text = {

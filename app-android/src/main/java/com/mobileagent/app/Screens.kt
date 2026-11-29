@@ -58,7 +58,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -163,7 +162,7 @@ private fun SectionLabel(text: String, help: String? = null) {
                 Text("?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (showHelp) {
-                AlertDialog(
+                AppDialog(
                     onDismissRequest = { showHelp = false },
                     title = { Text(text) },
                     text = {
@@ -874,7 +873,7 @@ private fun openUrl(ctx: android.content.Context, url: String) {
 /** API 开通指引弹窗：引导页「先建一个」与设置页共用 */
 @Composable
 private fun ApiGuideDialog(onDismiss: () -> Unit) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("API Key · 开通教程") },
         text = {
@@ -1167,7 +1166,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
 
     // 合规确认弹窗（闸门启用唯一入口）
     confirmSkill?.let { skill ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmSkill = null },
             title = { Text("合规确认") },
             text = {
@@ -1201,7 +1200,7 @@ private fun PersonaMemoryDialog(
     onSave: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -1648,7 +1647,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }
                 }
                 if (confirmClearMemory) {
-                    AlertDialog(
+                    AppDialog(
                         onDismissRequest = { confirmClearMemory = false },
                         title = { Text("清空长期记忆？") },
                         text = {
@@ -1670,7 +1669,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 }
                 if (confirmClearChats) {
                     // 第一级警告：明确列出会删什么
-                    AlertDialog(
+                    AppDialog(
                         onDismissRequest = { confirmClearChats = false },
                         title = { Text("清空全部对话？") },
                         text = {
@@ -1694,7 +1693,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 }
                 if (confirmClearChats2) {
                     // 第二级警告：不可逆 + 必须勾选知晓才能执行
-                    AlertDialog(
+                    AppDialog(
                         onDismissRequest = { confirmClearChats2 = false },
                         title = { Text("最后确认 · 不可逆操作") },
                         text = {
@@ -1772,7 +1771,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }
                 }
                 if (confirmRestore) {
-                    AlertDialog(
+                    AppDialog(
                         onDismissRequest = { confirmRestore = false },
                         title = { Text("从备份恢复？") },
                         text = {
@@ -1853,7 +1852,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
 
                 // 提炼结果确认
                 distillResult?.let { (mem, per) ->
-                    AlertDialog(
+                    AppDialog(
                         onDismissRequest = { distillResult = null },
                         title = { Text("提炼结果") },
                         text = {
@@ -2255,7 +2254,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
 
         // 删除自定义供应商确认（放在 LazyColumn 外，避免随列表滚动）
         confirmDelCustom?.let { url ->
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { confirmDelCustom = null },
                 title = { Text("删除自定义供应商") },
                 text = {
@@ -2290,7 +2289,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         var taskTime by remember { mutableStateOf("08:00") }
         var taskRepeat by remember { mutableStateOf(true) }
         var taskError by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showAddTask = false },
             title = { Text("添加主动任务") },
             text = {
@@ -2343,7 +2342,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         var annError by remember { mutableStateOf<String?>(null) }
         fun validDate(s: String): Boolean =
             Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(s) || Regex("^\\d{2}-\\d{2}$").matches(s)
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { showAddAnn = false },
             title = { Text("添加纪念日") },
             text = {
@@ -2406,7 +2405,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     // 应用更新弹窗：版本说明 + 下载进度 + 安装入口
     if (showAppUpd && appUpdState in listOf("available", "downloading", "ready")) {
         appRelease?.let { rel ->
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = { if (appUpdState != "downloading") showAppUpd = false },
                 title = { Text("发现新版本 v${rel.version}") },
                 text = {
