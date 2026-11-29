@@ -2525,11 +2525,11 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        "开源地址：github.com/MoYan1638/yansui-ai",
+                        "官网：yansui.moyan06.icu",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable {
-                            openUrl(ctx, "https://github.com/MoYan1638/yansui-ai")
+                            openUrl(ctx, "https://yansui.moyan06.icu")
                         }
                     )
                 }

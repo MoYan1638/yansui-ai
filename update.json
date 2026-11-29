@@ -1,7 +1,7 @@
 {
-  "version": "0.8.70",
-  "code": 106,
-  "notes": "品牌语统一：应用介绍卡与关于面板的标语统一为「言赴岁安 · 让AI常伴」，与启动页保持一致。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.70/yansui-ai-0.8.70-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.70/yansui-ai-0.8.70-release.apk"
+  "version": "0.8.71",
+  "code": 107,
+  "notes": "关于面板 GitHub 地址替换为官网 yansui.moyan06.icu。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.71/yansui-ai-0.8.71-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.71/yansui-ai-0.8.71-release.apk"
 }
