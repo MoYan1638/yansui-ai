@@ -192,6 +192,10 @@
 </div>
 
 <script>
+  // 刷新始终回到首屏顶部：浏览器默认会记住滚动位置（scroll restoration），
+  // 单屏落地页记住位置会让用户误以为"刷新跑到了详情页"
+  history.scrollRestoration = 'manual';
+  window.addEventListener('load', () => window.scrollTo(0, 0));
   // 自动取最新 Release 的 APK 直链（gh-proxy 加速），失败则回退到 Releases 页
   fetch('https://api.github.com/repos/MoYan1638/yansui-ai/releases/latest')
     .then(r => r.json())
