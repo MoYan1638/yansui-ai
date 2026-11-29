@@ -219,6 +219,13 @@
 - 删除 ChatScreen 里独立玻璃气泡整块（backdrop/glass 分支 + 圆点 + MonoStyle 文本）、专用的 activeSkillNames() 函数、相关注释；spacedBy 保持 3dp（只剩图片胶囊和输入框之间）
 - 规则：**底部输入区保持极简，不放常驻状态提示条**（技能启用状态在设置页看即可）；与「多模态名去『看图』后缀」「预设不写免费字样」同源——用户反复倾向去掉一切冗余标注，做 UI 时默认不主动加常驻提示
 
+## 2026-11-29 诊断：run_command 报 error=13 Permission denied（未改代码）
+- 用户截图：让 Agent 执行 `npx -y @tencent-weixin/openclaw-weixin-cli@latest install`，多条 run_command 失败，报 `IllegalStateException: Cannot run program "sh" (in directory "/data/user/0/com.yansui.app/files"): error=13, Permission denied`
+- 排查：ShizukuGate.granted() 为 true 才会注入 commandRunner，所以 Shizuku 已授权；真正原因是 AgentEngine 把 ShizukuGate.run 的 workdir 传成 root（app 私有目录 filesDir），Shizuku 借的是 shell 用户身份，无权 cd 进只有 app UID 能进的 /data/user/0/<pkg>/，Java 启动进程 chdir 失败 → error=13。与网络/包/版本无关（截图里 registry 200、包存在、版本都对得上）
+- 潜在修法：ShizukuGate.run 里若 workdir 位于 /data/user/ 或 /data/data/，fallback 到 /data/local/tmp 或传 null；文件读写走专门的 file 工具
+- 关键限制：**即便修好工作目录，Android 无 Node/npm，npx 类桌面 CLI 命令在手机上仍跑不通**。用户真实目标若是装 openclaw-weixin-cli，正解是电脑终端执行那条 npx，与 App 无关。已向用户给出两条路径待选，暂未改代码
+- 规则：**遇到 run_command 报错先看 workdir 和 Shizuku 身份**；error=13 + app 私有目录 = 权限问题不是环境问题。别顺着模型自己给的「环境无法执行命令」结论直接去改网络配置
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
