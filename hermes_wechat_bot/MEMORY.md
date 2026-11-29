@@ -214,6 +214,13 @@
 - 坑：`WindowInsets.isImeVisible` 是实验性 API，ChatScreen 必须加 `@OptIn(ExperimentalLayoutApi::class)` 并 import，否则编译报 "The API of this layout is experimental"
 - 规则：**给自定义底栏预留的 inset，键盘弹起时要归零**——imePadding 已把内容推到键盘上方，再叠加固定 navInset 会空出一大截；多个使用点要一起换，别只改输入栏
 
+## 2026-11-29 收键盘时输入栏弹跳（v0.8.62）
+- 现象：收回输入法时，输入栏先往上弹到导航栏位置、再落回输入栏位置，抖一下
+- 根因：`isImeVisible` 是 boolean、翻转瞬时 → `inputBottomInset = if(imeVisible) 0.dp else bottomInset` 从 0 瞬间跳到 86dp；但外层 Column 的 `.imePadding()` 是跟随键盘的平滑动画。收键盘瞬间 imePadding 还没收缩、inset 已跳满，输入栏先弹上去，随后 imePadding 收缩才拉回 → 抖动
+- 修复：inset 也走动画平滑过渡。用 `animateFloatAsState` 把 0→1 进度做 tween(200, FastOutSlowInEasing)，`inputBottomInset = bottomInset * progress`；三处使用点（contentPadding / 遮罩高度 / 输入栏 padding）共用这个值，无需各改
+- 坑：本依赖组合（compose-bom 2026.09.00，只显式依赖 ui/material3、未单列 animation）下 `import androidx.compose.animation.animateDpAsState` 报 Unresolved reference；改用项目已验证可用的 `animateFloatAsState` + Dp*Float 规避，别再试 animateDpAsState
+- 规则：**凡是和 imePadding 叠加的 inset，别用 boolean 瞬时值，要做成同节奏动画**——一个平滑一个跳变必然产生弹跳
+
 ## 2026-11-29 移除底部「已启用」技能提示条（v0.8.61）
 - 用户：底部常驻的「已启用 love-companion」提示条不要了
 - 删除 ChatScreen 里独立玻璃气泡整块（backdrop/glass 分支 + 圆点 + MonoStyle 文本）、专用的 activeSkillNames() 函数、相关注释；spacedBy 保持 3dp（只剩图片胶囊和输入框之间）
