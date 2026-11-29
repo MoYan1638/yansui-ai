@@ -1,7 +1,7 @@
 {
-  "version": "0.8.50",
-  "code": 86,
-  "notes": "移除纪念日提醒功能（用户判断用处不大）：设置页分区、添加对话框、闹钟调度与相关代码全部清除；每周回顾保留不受影响。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.50/yansui-ai-0.8.50-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.50/yansui-ai-0.8.50-release.apk"
+  "version": "0.8.51",
+  "code": 87,
+  "notes": "模型选择弹层新增「纯文本 / 多模态」分段切换，一眼分清哪些能发图；新增 3 个视觉模型预设（GLM-4.6V、通义 VL、硅基流动 VL），复用各家已有 Key。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.51/yansui-ai-0.8.51-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.51/yansui-ai-0.8.51-release.apk"
 }

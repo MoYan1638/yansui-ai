@@ -1,5 +1,7 @@
 package com.mobileagent.app
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +22,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +59,7 @@ data class ModelPreset(
     val desc: String,
     val window: String,
     val badges: List<String> = emptyList(),
+    val vision: Boolean = false, // 是否支持图片输入（多模态）
 )
 
 /** 按 baseUrl 反推 Key 归属的厂商（切换模型时复用 Key） */
@@ -88,8 +93,8 @@ object ModelPresets {
         ModelPreset(
             provider = "moonshot", name = "Kimi K2",
             baseUrl = "https://api.moonshot.cn/v1", model = "kimi-k2-0905-preview",
-            desc = "长文与代码，上下文大", window = "256K",
-            badges = listOf("长上下文")
+            desc = "长文与代码，原生多模态可看图", window = "256K",
+            badges = listOf("长上下文", "看图"), vision = true
         ),
         ModelPreset(
             provider = "zhipu", name = "GLM-4.6",
@@ -104,13 +109,33 @@ object ModelPresets {
         ModelPreset(
             provider = "minimax", name = "MiniMax M2",
             baseUrl = "https://api.minimaxi.com/v1", model = "MiniMax-M2",
-            desc = "多模态与语音见长", window = "200K"
+            desc = "多模态与语音见长", window = "200K",
+            badges = listOf("看图"), vision = true
         ),
         ModelPreset(
             provider = "siliconflow", name = "硅基流动",
             baseUrl = "https://api.siliconflow.cn/v1", model = "deepseek-ai/DeepSeek-V3",
             desc = "聚合平台，一个 Key 调用上百款模型；模型名可在设置页自由改", window = "64K",
             badges = listOf("聚合")
+        ),
+        // 视觉模型：复用各自厂商已有的 Key，不用重新申请
+        ModelPreset(
+            provider = "zhipu", name = "GLM-4.6V 看图",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6v",
+            desc = "智谱视觉版，截图 / 文档 / 图表都能读", window = "128K",
+            badges = listOf("看图"), vision = true
+        ),
+        ModelPreset(
+            provider = "qwen", name = "通义 VL 看图",
+            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen-vl-max",
+            desc = "阿里视觉版，图片理解稳定", window = "32K",
+            badges = listOf("看图"), vision = true
+        ),
+        ModelPreset(
+            provider = "siliconflow", name = "硅基流动 · VL",
+            baseUrl = "https://api.siliconflow.cn/v1", model = "Qwen/Qwen2.5-VL-72B-Instruct",
+            desc = "聚合平台视觉模型，一个 Key 直接看图", window = "32K",
+            badges = listOf("聚合", "看图"), vision = true
         ),
     )
 
@@ -136,6 +161,9 @@ fun ModelPickerSheet(
 ) {
     var askKeyFor by remember { mutableStateOf<ModelPreset?>(null) }
     var showCustom by remember { mutableStateOf(false) }
+    // 纯文本 / 多模态 分段切换：默认跟随当前模型的能力
+    var visionOnly by remember { mutableStateOf(ModelPresets.all.firstOrNull { it.model == currentModel }?.vision == true) }
+    val shown = ModelPresets.all.filter { it.vision == visionOnly }
     // 已保存的自定义供应商：主页选择器同步展示（和设置页同一份存储）
     val customList = remember { engine.listCustomProviders() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -157,6 +185,7 @@ fun ModelPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .navigationBarsPadding()
         ) {
@@ -167,7 +196,7 @@ fun ModelPickerSheet(
                 Text("选择模型", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${ModelPresets.all.size} 个内置" + if (customList.isEmpty()) "" else " · ${customList.size} 个自定义",
+                    "${shown.size} 个" + if (customList.isEmpty()) "" else " · ${customList.size} 个自定义",
                     style = MonoStyle,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -175,7 +204,30 @@ fun ModelPickerSheet(
             }
             Spacer(Modifier.height(6.dp))
 
-            ModelPresets.all.forEach { p ->
+            // 纯文本 / 多模态 切换
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !visionOnly,
+                    onClick = { visionOnly = false },
+                    label = { Text("纯文本") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+                FilterChip(
+                    selected = visionOnly,
+                    onClick = { visionOnly = true },
+                    label = { Text("多模态") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+
+            shown.forEach { p ->
                 ModelRow(
                     preset = p,
                     selected = p.model == currentModel,
