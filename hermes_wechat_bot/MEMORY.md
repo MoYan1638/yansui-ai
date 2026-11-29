@@ -1,5 +1,21 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-30 UI 现代化整备（配色层级/圆角归档/去硬描边）
+- 用户要求"全面优化 UI、告别陈旧观感"。对着代码盘点后做了 6 项，全部低风险路径（主题一处改全局 + 批量小改），编译 lint 零 Error：
+  1. **配色补层级**（Theme.kt）：补齐 M3 surfaceContainerLowest/Low/Container/High/Highest（夜 14171A→2C3138 递进、昼 FFFFFF→E6E7E3）+ primaryContainer/onPrimaryContainer（夜 14454A/B8E9EE、昼 DDF2E4/00391F，芯片/强调底用）+ outline 柔化（夜 33373D→3A4048）+ outlineVariant。surfaceContainer 系列参数需要 material3 1.2+，本项目支持
+  2. **强调色降半档饱和**（色相不变）：夜 39C5CF→35B4C0、昼 4FBE7D→42B273——降饱和是"高级感"最低成本杠杆；背景纯色没动（玻璃采样依赖不透明背景）
+  3. **圆角五档归档**：全 App 13 种尺寸 → 8/12/16/22/胶囊 五档（映射 5/6/7/9→8、10/14→12、18→16、20→22），用 MultiEdit replace_all 按完整字符串批量替换；聊天气泡不对称圆角（多参数调用）天然不会被单参数 replace_all 误伤；保留 Glass 默认 24、导航胶囊 26、Theme token
+  4. **去硬描边**：20+ 处 `BorderStroke(1.dp, outline)` 全量 → `0.5.dp + alpha 0.35f`（统一成 SettingsCard 的软描边规范）；强调描边 1dp/0.55 → 0.5dp/0.30；Glass.kt 的 1dp 棱边渐变是液态玻璃组成部分，**不归为硬描边、不动**
+  5. **Shapes 兜底**：MaterialTheme(shapes = AppShapes)（extraSmall 8/small 10/medium 14/large 20/extraLarge 26）——没显式 shape 的 TextButton/菜单自动继承柔和档位；显式 RoundedCornerShape 的组件不受影响
+  6. **Typography 补齐**：titleSmall(SemiBold)/bodyLarge(24sp 行高)/bodySmall(18sp)/labelLarge(Medium)/labelMedium + 去默认 letterSpacing
+- 规则：**新组件圆角只用 8/12/16/22 四档 + 胶囊**；描边只用 `0.5.dp + outline.copy(alpha 0.35f)`（结构）或 `0.5.dp + primary.copy(alpha 0.30f)`（强调）两档；芯片/强调底色优先 primaryContainer 而非 primary 直出
+
+## 2026-11-30 LiquidNavBar 透镜指示器偏高 4dp
+- 用户截图反馈：选中项的液态玻璃透镜气泡比导航栏偏高。根因：外层玻璃胶囊 `height(64).padding(4)` 内容区在 4~60dp，而透镜指示器 Box（56dp 高）在 BoxWithConstraints 里默认 TopStart 顶格摆放，正好高了 4dp——气泡压到胶囊上沿、"设置"文字贴透镜底边
+- 修复：指示器加 `.offset(y = 4.dp)`（offset 不影响布局尺寸，graphicsLayer translationX 照常驱动横移）
+- **坑：这个位置不能用 `.align(Alignment.CenterVertically)`**——编译报 "expected Alignment, actual Alignment.Vertical"，说明该 Box 的父 scope 并非 BoxScope（BoxWithConstraints 嵌套下的 align 语义不符合预期）；另外 Screens.kt 原来没 import `foundation.layout.offset`，用了要补
+- 规则：**LiquidNavBar 里 64dp 胶囊 + 4dp padding 的结构，任何新增叠加层都要记得下移/内缩 4dp 对齐内容区**
+
 ## 2026-11-30 底部导航轻点"设置"返回详情页主页（状态上提 + 轻点/拖拽区分）
 - 用户需求：详情页只能点左上角返回；要"轻点底部已选中的设置也能返回"；**长按滑动和点击切换页面不碰详情页**（留在之前的页面）
 - 实现（Screens.kt）：
