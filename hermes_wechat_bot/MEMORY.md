@@ -1,5 +1,27 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-30 设置页 M9 推进滑动 + M1 错峰入场 + 卡片按压反馈
+- 用户挂载 ui-design-system skill 要求审查优化 + 做 M9/M1。审查结论：圆角(16dp 统一)/阴影(2dp 克制)/色彩对比 v0.8.64 已合规不动；缺口是按压反馈、入场动效、方向性转场——三项全用现有公共设施实现，零新依赖
+- M9 推进滑动（Screens.kt 设置切页 AnimatedContent transitionSpec）：**按 targetState > initialState 分方向**——推进时详情页从全宽右侧推入、主页 slideOut 到 -it/4 让位；返回时主页从 -it/4 回位、详情页滑出到全宽右侧。300ms AppEasing，两页同曲线
+- M1 错峰入场：新增 `StaggerIn(index)` 私有 Composable（Screens.kt，settingsSections val 上方）——双 Animatable（alpha 0→1 + translationY 6dp×1→0），`delay(index*40L)` 后 `animateTo`，tween 260ms AppEasing，包在 graphicsLayer 里只动合成层；介绍卡 index=0、分类卡 index=idx+1。AnimatedContent 切页会销毁重建内容 → 回主页自动重播，无需手动触发
+- 按压反馈：介绍卡和分类卡的 `clickable` 全部换成公共 `Modifier.pressScale(onClick = ...)`（Dialogs.kt 里的扩展，scale 0.975/120ms，indication=null 自绘反馈），与 ModelPicker 行为一致
+- 规则：**pressScale 是全 App 统一的卡片/行按压反馈**，新加可点卡片直接用它，别再写裸 clickable；**StaggerIn 只动 opacity/translationY**，别动 alpha modifier 链上的布局属性防重排
+
+## 2026-11-29 发送键状态切换（M10）+ 动效适用性盘点
+- 用户在 moyan-skills 新建了 `motion-prompts` skill（10 条微动效 prompt，四段式提示词骨架）。问"这个 skill 现在优化能用上吗" → 对着代码盘点结论（**下次别重复分析**）：
+  - 已做且不重做：M4 指示条滑动（LiquidNavBar 由 PagerState 连续页码驱动，跟手+触觉，比提示词版还高级）；M2 点击波纹（发送键 pressScale + Compose clickable 自带 ripple）
+  - 不适用聊天 App：M3 骨架屏（无网络列表加载）、M6 大标题滚动联动（聊天/设置页无该结构）、M8 柱状图（无图表）、M7 弹簧拖拽（无可拖拽面板）
+  - 可做：M10 状态切换（本次做）、M9 推进滑动（设置切页目前是横滑，可升级右推入+旧页左移）、M1 列表依次淡入（设置分类卡错峰入场）
+- M10 实现（`ChatScreen.kt` 发送键，约 1263 行）：原来 running 时颜色/阴影瞬切、↑ 静止 → 改为 4 条 `animate*AsState`（tween 220/200 + FastOutSlowInEasing）：`sendBg`/`sendFg`（primary↔surfaceVariant）、`sendGlow`（9f↔0f 控制 shadow elevation）、`sendIconFade`（running 时 ↑ alpha 淡出、CircularProgressIndicator alpha 淡入）
+- 坑：图标 crossfade 用 `graphicsLayer { alpha }` 手搓两个属性、外面套固定尺寸 Box(30×26dp)，不用 AnimatedContent——**避免切态时按钮尺寸跳动**；↑ 和 spinner 都是合成层 alpha 动画，无重排
+- 规则：**状态切换动效用 animateColorAsState/animateFloatAsState 连续插值，别用 if 直接切 color/elevation**；图标 crossfade 两个 alpha 反向插值 + 固定尺寸容器最稳
+
+## 2026-11-29 设置主页应用介绍卡 + 关于面板
+- 用户："顶上总感觉差点什么，加个应用/介绍之类" → 在设置主页分类入口卡上方加一张应用介绍卡：图标 + 言岁AI + 标语「你的随身 AI 助手」+ v$currentVer，右侧 ›；点击弹关于面板（AppDialog：简介/版本/开源地址，地址用 openUrl(ctx, "https://github.com/MoYan1638/yansui-ai") 走应用内浏览器）
+- 卡样式跟分类入口卡一致（Surface + BorderStroke 0.35 + elevation 2 + 16dp 圆角），文字用 bodySmall/onSurfaceVariant 弱化，不抢五个分类焦点
+- 图标先用了「言」字占位，用户要求"改为应用图标" → 直接 `Image(painter = painterResource(R.mipmap.ic_launcher), contentDescription=..., modifier=Modifier.size(34.dp))`。图标资源：`app-android/src/main/res/mipmap-*/ic_launcher.png`（深色圆角方块 + 白色对话气泡 + 星芒），manifest 也引 @mipmap/ic_launcher；有 ic_launcher_round / _fg / _bg 备用
+- 规则：**展示应用自身图标直接用 R.mipmap.ic_launcher，别手搓文字/字母占位**；Screens.kt 原本没 import Image/painterResource，按需补
+
 ## 2026-11-29 设置页分类导航（v0.8.65）
 - 用户要设置页按分类组织：主页只显示分类入口，点进去才是该类详情页。先搭结构，视觉后面逐个优化
 - 5 类：模型与接口(section0) / 对话与记忆(section1=会话+人设记忆两块) / 数据与备份(section2) / 系统与权限(section3=后台活跃+Shizuku+技能更新) / 更新与自动化(section4=应用更新+每周回顾+主动任务)
