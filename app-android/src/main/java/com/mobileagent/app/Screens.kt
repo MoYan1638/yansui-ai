@@ -1467,7 +1467,6 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         val builtin = ModelPresets.all.distinctBy { it.provider }.map { p ->
             (disp[p.provider] ?: p.provider) to (p.baseUrl to p.model)
         }.toMutableList()
-        builtin.add("openai" to ("https://api.openai.com/v1" to "gpt-4o-mini"))
         // 已保存的自定义供应商：按 baseUrl 匹配（与内置片同源渲染）
         engine.listCustomProviders().forEach { cp ->
             builtin.add(cp.name to (cp.baseUrl to cp.model))
@@ -1478,7 +1477,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     val customUrls = remember(customTick) { engine.listCustomProviders().map { it.baseUrl }.toSet() }
     // 内置厂商地址集合：保存时命中它们就不登记为自定义供应商
     val builtinUrls = remember {
-        (ModelPresets.all.map { it.baseUrl.trimEnd('/') } + "https://api.openai.com/v1").toSet()
+        ModelPresets.all.map { it.baseUrl.trimEnd('/') }.toSet()
     }
 
     Column(
