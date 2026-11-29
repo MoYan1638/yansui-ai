@@ -1,7 +1,7 @@
 {
-  "version": "0.8.75",
-  "code": 111,
-  "notes": "AI 回复 Markdown 可视化：加粗、标题、列表、代码块、引用、分割线正常渲染，不再显示原始符号。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.75/yansui-ai-0.8.75-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.75/yansui-ai-0.8.75-release.apk"
+  "version": "0.8.76",
+  "code": 112,
+  "notes": "修复打开应用后聊天记录不自动定位到底部的问题：恢复历史直接跳到最新消息，长回复也能准确落底。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.76/yansui-ai-0.8.76-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.76/yansui-ai-0.8.76-release.apk"
 }

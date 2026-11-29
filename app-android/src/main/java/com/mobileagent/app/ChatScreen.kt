@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +109,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
@@ -241,6 +243,15 @@ private fun fullPreviewPath(thumbPath: String): String = runCatching {
     val full = java.io.File(f.parent, f.name.replaceFirst("t", "f"))
     if (full.exists()) full.absolutePath else thumbPath
 }.getOrDefault(thumbPath)
+
+/** 跳到列表真正尽头：scrollToItem 只把目标条目顶边对齐视口顶，末条比屏高时还得续滚完剩余内容 */
+private suspend fun LazyListState.snapToChatEnd(lastIndex: Int) {
+    scrollToItem(lastIndex)
+    var guard = 0
+    while (canScrollForward && guard++ < 30) {
+        scrollBy(layoutInfo.viewportEndOffset.coerceAtLeast(600).toFloat())
+    }
+}
 
 // ---------- 长按菜单（参照豆包形态：贴气泡浮出的卡片＝图标快捷行 + 竖排列表，危险项红字垫底） ----------
 
@@ -957,6 +968,7 @@ fun ChatScreen(
     val inputBottomInset = bottomInset * insetProgress
 
     // 从显示流恢复完整对话（含历史话题分隔；手机杀后台/退出重开后记录仍在）
+    val listState = rememberLazyListState() // 提前声明：恢复历史后要直接跳底
     val seenSize = remember { mutableStateOf(0) }
     val enterAnimIdx = remember { mutableStateListOf<Int>() } // 只给本轮新增的条目播入场动画
     LaunchedEffect(engine) {
@@ -978,6 +990,15 @@ fun ChatScreen(
             }
         }
         seenSize.value = items.size // 恢复的历史不重放入场动画
+        // 恢复历史后直接跳到底部（animate 会从第一条一路滚下来，中间/顶部停留很久）
+        if (items.isNotEmpty()) {
+            listState.snapToChatEnd(items.size - 1)
+            // 缩略图/Markdown 等异步加载会陆续改变条目高度，落位后再校正一次
+            delay(400)
+            if (items.isNotEmpty() && !listState.isScrollInProgress && listState.canScrollForward) {
+                listState.snapToChatEnd(items.size - 1)
+            }
+        }
     }
 
     var input by remember { mutableStateOf("") }
@@ -1006,7 +1027,6 @@ fun ChatScreen(
         }
     }
     val clipboard = ctxRef.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val listState = rememberLazyListState()
 
     // 图片选择：SAF 系统多选（免存储权限）；选中后异步解码缩略图供预览
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -1063,7 +1083,14 @@ fun ChatScreen(
             enterAnimIdx.clear() // 删除/清空后下标失效，不再播
         }
         seenSize.value = items.size
-        if (items.isNotEmpty()) listState.animateScrollToItem(items.size - 1)
+        if (items.isNotEmpty()) {
+            listState.animateScrollToItem(items.size - 1)
+            // 新消息若是长回复，动画只到它顶边，续滚到真正尽头
+            var guard = 0
+            while (listState.canScrollForward && guard++ < 30) {
+                listState.scrollBy(listState.layoutInfo.viewportEndOffset.coerceAtLeast(600).toFloat())
+            }
+        }
         menuIdx = -1 // 列表结构变化时收起长按菜单，避免下标错位
     }
 

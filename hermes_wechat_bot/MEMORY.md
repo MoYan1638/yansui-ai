@@ -399,3 +399,11 @@
   - initialize 里 loadCustomProviders（ephemeral 跳过）
 - UI：providers 列表 = 内置预设 + openai + 已存自定义 + 「自定义…」新增入口；用 customTick 状态在增删后重建；自定义片旁加 × 删除按钮 + 确认弹窗（删当前使用地址则回退默认 DeepSeek）；builtinUrls 集合判断保存时是否登记为自定义
 - 规则：用户"新增的配置项"必须持久化并出现在可选列表里，不能只写当前配置就丢；删除配置要连带清理其关联数据（Key）
+
+## 2026-11-30 v0.8.74/v0.8.75 图片高清预览 + Markdown 渲染
+- 图片全屏预览：点气泡缩略图 → 黑底 Dialog（双指缩放 1~5x + 拖动 + 点按关闭）
+  - 坑：预览初版直接加载落盘缩略图（320px/JPEG72）→ 全屏糊；修复=发送时后台另落盘 2048px/JPEG88 高清图（f 前缀命名约定），预览按 t→f 反查，旧消息回退缩略图；点开时高清未写完则 1.2s 后自动换图
+- Markdown 渲染：AI 回复气泡接入自写轻量渲染器（无三方依赖，避免 maven 网络坑）：块级=标题#/列表/引用>/代码块```/分割线---；行内=**粗**/*斜*（要求无空格防误伤乘号）//`码`；未闭合符号原样保留；解析套 runCatching 失败回退原文
+  - 坑：Compose FontStyle 在 androidx.compose.ui.text.font 包，不在 text.style
+- 工具坑（连续犯 7 次）：Bash 工作目录每条命令后重置，./gradlew 与裸 git 反复 not found/not a git repository；对策=git -C <abs>、gradlew 用 <abs>/gradlew -p <abs>，或命令开头显式 cd &&；同一命令失败后禁止原样重试
+- 冒烟标准动作补全：am start 的 Activity 全名是 com.yansui.app/com.mobileagent.app.MainActivity（包名≠命名空间），写错报 "Activity does not exist" 而非崩溃
