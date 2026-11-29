@@ -29,6 +29,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import kotlin.math.abs
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.pager.HorizontalPager
@@ -100,6 +101,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -310,6 +312,9 @@ fun AppScaffold(engine: AgentEngine) {
     val pageBackdrop = rememberLayerBackdrop()
     val navInset = 86.dp // 导航胶囊占用的高度，页面内容预留，避免被盖住
 
+    // 设置详情页状态上提到这里：底部导航轻点"设置"也要能触发回主页，导航栏必须摸得到这个状态
+    var settingsSection by rememberSaveable { mutableIntStateOf(-1) }
+
     // HorizontalPager：页面是真实横滑的，导航拖拽/点按/页面滑动都驱动同一个 pagerState，
     // 所以拖导航时整页跟手，反过来滑页面时导航透镜也会跟着走
     val pagerState = rememberPagerState(pageCount = { 3 })
@@ -335,7 +340,12 @@ fun AppScaffold(engine: AgentEngine) {
                     navScope.launch { pagerState.animateScrollToPage(2) }
                 })
                 1 -> SkillsScreen(engine, bottomInset = navInset)
-                else -> SettingsScreen(engine, bottomInset = navInset)
+                else -> SettingsScreen(
+                    engine,
+                    bottomInset = navInset,
+                    section = settingsSection,
+                    onSectionChange = { settingsSection = it }
+                )
             }
         }
 
@@ -345,7 +355,12 @@ fun AppScaffold(engine: AgentEngine) {
             backdrop = pageBackdrop,
             realGlass = realGlass,
             modifier = Modifier.align(Alignment.BottomCenter),
-            onSelect = { idx -> navScope.launch { pagerState.animateScrollToPage(idx) } }
+            onSelect = { idx -> navScope.launch { pagerState.animateScrollToPage(idx) } },
+            onTabTap = { idx ->
+                // 轻点已选中的"设置"：在详情页时回主页；其余 Tab 轻点已选中项无操作。
+                // 长按滑动/页面横滑不走这条路径，详情页保持原样
+                if (idx == 2 && settingsSection >= 0) settingsSection = -1
+            }
         )
     }
 }
@@ -358,15 +373,16 @@ private fun GlassNavBar(
     backdrop: Backdrop,
     realGlass: Boolean,
     modifier: Modifier = Modifier,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    onTabTap: (Int) -> Unit = {}
 ) {
-    if (realGlass) LiquidNavBar(tab, pagerState, backdrop, modifier)
-    else GlassNavBarFallback(tab, modifier, onSelect)
+    if (realGlass) LiquidNavBar(tab, pagerState, backdrop, modifier, onTabTap)
+    else GlassNavBarFallback(tab, modifier, onSelect, onTabTap)
 }
 
 /** 回退：悬浮柔光玻璃胶囊（API<31 无 RenderEffect 用渐变玻璃，选中项内嵌磨砂小胶囊） */
 @Composable
-private fun GlassNavBarFallback(tab: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+private fun GlassNavBarFallback(tab: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit, onTabTap: (Int) -> Unit = {}) {
     val dark = isSystemInDarkTheme()
     val haptics = LocalHapticFeedback.current
     val items = listOf(
@@ -403,6 +419,8 @@ private fun GlassNavBarFallback(tab: Int, modifier: Modifier = Modifier, onSelec
                         if (!selected) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(idx)
+                        } else {
+                            onTabTap(idx)
                         }
                     }
                     .padding(vertical = 7.dp),
@@ -464,7 +482,8 @@ private fun LiquidNavBar(
     tab: Int,
     pagerState: PagerState,
     backdrop: Backdrop,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTabTap: (Int) -> Unit = {}
 ) {
     val dark = isSystemInDarkTheme()
     val haptics = LocalHapticFeedback.current
@@ -529,7 +548,14 @@ private fun LiquidNavBar(
                         fingerX.floatValue = down.position.x.coerceIn(0f, size.width.toFloat())
                         var lastIdx = pagerState.currentPage
                         var scrollJob: Job? = null
+                        // 轻点/拖拽区分：累计移动量不超过 touchSlop 算轻点——
+                        // 轻点已选中 Tab 时触发 onTabTap（设置详情页回主页用），拖拽/滑动不走这条路
+                        val slop = viewConfiguration.touchSlop
+                        var moved = 0f
+                        var lastX = down.position.x
                         drag(down.id) { change ->
+                            moved += abs(change.position.x - lastX)
+                            lastX = change.position.x
                             fingerX.floatValue = change.position.x.coerceIn(0f, size.width.toFloat())
                             change.consume()
                             // 整页实时跟手：把手指位置换算成连续页码，直接驱动 Pager
@@ -551,7 +577,12 @@ private fun LiquidNavBar(
                         val idx = (pos + 0.5f).toInt().coerceIn(0, tabs - 1)
                         pressing = false
                         navScope.launch {
-                            pagerState.animateScrollToPage(idx)
+                            if (moved <= slop && idx == pagerState.currentPage) {
+                                // 轻点已选中 Tab（不切页）；轻点其他 Tab 照常切换
+                                onTabTap(idx)
+                            } else {
+                                pagerState.animateScrollToPage(idx)
+                            }
                         }
                     }
                 },
@@ -919,7 +950,12 @@ private fun ApiGuideDialog(onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 10.dp)
             )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 高度封顶（屏幕高 55%）：教程内容很长，不封顶会把 Dialog 窗口撑出屏幕，
+            // 弹出时窗口先错位到右下角再回正（"卡一下再上来"）；封顶后窗口正常居中，列表内部滚动
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+            ) {
                 apiGuides.forEach { g -> item { ApiProviderCard(g) } }
                 item { CustomApiCard() }
             }
@@ -1286,7 +1322,12 @@ private fun PersonaMemoryDialog(
 
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
+fun SettingsScreen(
+    engine: AgentEngine,
+    bottomInset: Dp = 0.dp,
+    section: Int = -1,
+    onSectionChange: (Int) -> Unit = {}
+) {
     val cfg = engine.config
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var baseUrl by remember(cfg) { mutableStateOf(cfg?.baseUrl ?: "https://api.deepseek.com/v1") }
@@ -1304,9 +1345,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
 
     // 设置页分类导航：-1=主页（分类入口），0..4=各分类详情页。
     // 所有状态/effect 仍留在顶层，切页只切渲染，下载进度等后台状态不丢。
-    var currentSection by rememberSaveable { mutableIntStateOf(-1) }
+    // 详情页状态由 AppScaffold 持有（底部导航轻点"设置"要能触发回主页），这里只收参数 + 回调
+    val currentSection = section
     // 详情页按系统返回键回主页，而不是退出 App
-    androidx.activity.compose.BackHandler(enabled = currentSection >= 0) { currentSection = -1 }
+    androidx.activity.compose.BackHandler(enabled = currentSection >= 0) { onSectionChange(-1) }
 
     // 数据备份/恢复（导出明文 Key 随包走，换机可恢复；UI 提示妥善保管）
     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -1538,7 +1580,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         .size(26.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { currentSection = -1 },
+                        .clickable { onSectionChange(-1) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("‹", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1623,7 +1665,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 shadowElevation = 2.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .pressScale(onClick = { currentSection = idx })
+                                    .pressScale(onClick = { onSectionChange(idx) })
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),

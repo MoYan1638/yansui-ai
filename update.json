@@ -1,7 +1,7 @@
 {
-  "version": "0.8.66",
-  "code": 102,
-  "notes": "动效质感三连升级：发送键状态连续过渡（生成中转圈、颜色阴影平滑插值）；设置切页推进滑动（详情页右推入、主页左移让位，返回反向）；设置主页卡片依次错峰淡入；卡片补统一按压反馈。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.66/yansui-ai-0.8.66-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.66/yansui-ai-0.8.66-release.apk"
+  "version": "0.8.67",
+  "code": 103,
+  "notes": "弹窗全面修复+导航升级：所有弹窗窗口固定全屏居中，修复矮/高弹窗弹出时在右下角卡一下的错位；弹窗改为从点击位置由小变大、由隐渐显的锚点弹出，关闭反向收回；超长教程弹窗内部滚动；底部导航轻点已选中的「设置」可直接返回设置主页，长按滑动和页面横滑不影响详情页。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.67/yansui-ai-0.8.67-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.67/yansui-ai-0.8.67-release.apk"
 }

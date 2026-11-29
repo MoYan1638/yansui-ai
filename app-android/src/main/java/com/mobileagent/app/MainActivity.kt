@@ -4,7 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +34,15 @@ class MainActivity : ComponentActivity() {
                 var showSplash by remember { mutableStateOf(true) }
                 // 无配置 → 四步引导（原型 onboarding）；已有配置 → 直接主框架
                 var configured by remember { mutableStateOf(engine.config != null) }
-                androidx.compose.foundation.layout.                Box {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            // 全局触点记录：所有弹窗"从点击位置弹出"的锚点来源（父层 Initial pass 先于子级收到 down）
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            LastTapScreen.positionPx = down.position
+                        }
+                    }
+                ) {
                     if (configured) AppScaffold(engine) else OnboardingScreen(engine) { configured = true }
                     if (showSplash) SplashOverlay(onFinished = { showSplash = false })
                 }
