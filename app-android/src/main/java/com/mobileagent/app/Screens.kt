@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -245,7 +246,7 @@ private fun TagChip(text: String, dim: Boolean = false, accent: Boolean = false)
     }
     Box(
         modifier = Modifier
-            .border(1.dp, color.copy(alpha = if (dim) 0.5f else 0.45f), RoundedCornerShape(5.dp))
+            .border(0.5.dp, color.copy(alpha = if (dim) 0.35f else 0.30f), RoundedCornerShape(8.dp))
             .padding(horizontal = 6.dp, vertical = 1.dp)
     ) {
         Text(text, style = MonoStyle, fontSize = 12.sp, color = color)
@@ -414,7 +415,7 @@ private fun GlassNavBarFallback(tab: Int, modifier: Modifier = Modifier, onSelec
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .clickable {
                         if (!selected) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -645,6 +646,9 @@ private fun LiquidNavBar(
         // ③ 滑动跟随的玻璃透镜指示器：折射外层玻璃 + 强调色图标层，带色散、高光与内阴影
         Box(
             modifier = Modifier
+                // 外层胶囊有 4dp 内边距，内容区在 4~60dp；指示器 56dp 高，默认顶格摆放会顶到
+                // 胶囊上沿（偏高 4dp，视觉上气泡上浮、文字贴底边），下移 4dp 正好落回内容区
+                .offset(y = 4.dp)
                 .padding(horizontal = 4.dp)
                 .graphicsLayer {
                     // 按住时贴手指走；其余时刻跟随 Pager 实际位置（页面滑动也带着透镜走）
@@ -968,9 +972,9 @@ private fun ApiGuideDialog(onDismiss: () -> Unit) {
 @Composable
 private fun CustomApiCard() {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -1001,9 +1005,9 @@ private fun CustomApiCard() {
 private fun ApiProviderCard(g: ApiGuide) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -1063,9 +1067,9 @@ private fun OnboardingPerms() {
         PermRow("电池白名单", "防止长任务被系统杀后台（可选，稍后在系统设置里开）")
         Spacer(Modifier.height(16.dp))
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
         ) {
             Text(
                 "不会索要：通讯录、位置、相机、麦克风。命令行等敏感能力在移动端默认关闭。",
@@ -1133,9 +1137,9 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         }
         // 搜索框
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
         ) {
             BasicTextField(
                 value = query,
@@ -1169,9 +1173,9 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 val gated = skill.body.startsWith(GateMark)
                 val switched = version >= 0 && engine.isSkillEnabled(skill.name) && !gated
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(14.dp)) {
@@ -1764,9 +1768,9 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(14.dp))
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Field("BASE URL", baseUrl, { baseUrl = it; savedTip = false }, singleLine = true)
@@ -2339,9 +2343,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 tasks.forEach { task ->
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
                     ) {
                         Row(

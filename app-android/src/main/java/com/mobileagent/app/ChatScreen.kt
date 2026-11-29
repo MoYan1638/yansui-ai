@@ -197,7 +197,7 @@ private class BubbleMenuPosition(private val alignEnd: Boolean) : PopupPositionP
 private fun QuickAction(glyph: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -343,7 +343,7 @@ private fun Bubble(
                             .fillMaxWidth()
                             .background(
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                                RoundedCornerShape(6.dp)
+                                RoundedCornerShape(8.dp)
                             )
                             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -383,9 +383,9 @@ private fun Bubble(
                     t.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
                 }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     shadowElevation = 12.dp,
                     modifier = Modifier
                         .width(210.dp)
@@ -459,9 +459,9 @@ private fun ToolCard(item: ChatItem.Tool) {
     }
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth(0.92f)
     ) {
         Column(modifier = Modifier.animateContentSize(tween(220, easing = FastOutSlowInEasing))) {
@@ -804,9 +804,9 @@ fun ChatScreen(
             Surface(
                 onClick = { startNewTopic() },
                 enabled = !running,
-                shape = RoundedCornerShape(7.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -832,9 +832,9 @@ fun ChatScreen(
             // 历史会话（归档的旧对话，只读回看）——紧跟新会话成左侧按钮组，不悬在屏幕中间
             Surface(
                 onClick = { showHistory = true },
-                shape = RoundedCornerShape(7.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             ) {
                 Text(
                     "历史",
@@ -847,9 +847,9 @@ fun ChatScreen(
             // 模型徽章：点击弹出选模型层
             Surface(
                 onClick = { showPicker = true },
-                shape = RoundedCornerShape(5.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             ) {
                 Text(
                     ModelPresets.displayName(currentModel, engine.listCustomProviders()),
@@ -900,7 +900,7 @@ fun ChatScreen(
                             Spacer(Modifier.height(4.dp))
                             OutlinedButton(
                                 onClick = { showPicker = true },
-                                shape = RoundedCornerShape(20.dp)
+                                shape = RoundedCornerShape(22.dp)
                             ) { Text("选择模型") }
                         } else {
                             Text(
@@ -1041,7 +1041,7 @@ fun ChatScreen(
                 exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
             ) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (darkTheme) Color(0xFF1B1E23) else Color.White.copy(alpha = 0.94f),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
@@ -1062,7 +1062,7 @@ fun ChatScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
                                     if (pi.thumb != null) {
@@ -1154,9 +1154,9 @@ fun ChatScreen(
                     listOf("解释一下", "详细展开").forEach { s ->
                         Surface(
                             onClick = { input = s },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
                         ) {
                             Text(
                                 "$s →",
@@ -1226,7 +1226,7 @@ fun ChatScreen(
                     Surface(
                         onClick = { imagePicker.launch("image/*") },
                         enabled = !running,
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.padding(end = 4.dp)
                     ) {
@@ -1286,13 +1286,13 @@ fun ChatScreen(
                         onClick = { send() },
                         enabled = sendActive,
                         interactionSource = sendInteraction,
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = sendBg,
                         modifier = Modifier
                             .padding(4.dp)
                             .shadow(
                                 elevation = sendGlow.dp,
-                                shape = RoundedCornerShape(9.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 clip = false,
                                 ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                                 spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)

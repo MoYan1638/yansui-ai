@@ -342,7 +342,7 @@ fun ModelPickerSheet(
                             .background(
                                 color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                                 else Color.Transparent,
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                             .pressScale(onClick = {
                                 // Key 已在保存时按厂商存好（可为空，本地接口）；直接切配置
@@ -456,7 +456,7 @@ private fun ModelRow(preset: ModelPreset, selected: Boolean, onClick: () -> Unit
             .padding(vertical = 2.dp)
             .background(
                 color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent,
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(12.dp)
             )
             .pressScale(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
@@ -523,7 +523,7 @@ private fun Badge(text: String, highlighted: Boolean) {
     val color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = Modifier
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+            .border(0.5.dp, color.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
             .padding(horizontal = 5.dp, vertical = 1.dp)
     ) {
         Text(text, style = MonoStyle, fontSize = 9.sp, color = color)
