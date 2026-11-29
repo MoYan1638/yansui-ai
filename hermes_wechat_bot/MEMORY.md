@@ -155,6 +155,14 @@
 - UI：providers 列表 = 内置预设 + openai + 已存自定义 + 「自定义…」新增入口；用 customTick 状态在增删后重建；自定义片旁加 × 删除按钮 + 确认弹窗（删当前使用地址则回退默认 DeepSeek）；builtinUrls 集合判断保存时是否登记为自定义
 - 规则：用户"新增的配置项"必须持久化并出现在可选列表里，不能只写当前配置就丢；删除配置要连带清理其关联数据（Key）
 
+## 2026-11-29 模型预设扩充到 20 个（v0.8.52）
+- 需求：用户问「DeepSeek 没有多模态吗」→ 确认 deepseek-v4-flash-vision-exp（官方 2026-08 上线，OpenAI 兼容 image_url+base64，与 App 多模态实现同套），随后要求「多加一些模型选择」
+- 新增纯文本 5 个：DeepSeek-V4 Flash(deepseek-v4-flash)、GLM-5.1(glm-5.1)、GLM-4.7(glm-4.7)、通义千问 Flash(qwen3.8-flash)、MiniMax-M3(MiniMax-M3)
+- 新增视觉 5 个：DeepSeek 看图(deepseek-v4-flash-vision-exp)、GLM-4.6V Flash 看图(glm-4.6v-flash 永久免费)、通义 VL Flash 看图(qwen3-vl-flash)、Kimi K2.7 看图(kimi-k2.7-code)、硅基流动 Qwen3-VL(Qwen/Qwen3-VL-8B-Instruct)
+- 关键：全部沿用各自厂商已有 Key（providerKeyOf 按 baseUrl 归档），换同家模型不用重填；视觉模型走现成 send(imageBase64)/AgentLoop.run(imageDataUrl) 通道无需改引擎
+- 查证要点：智谱 glm-4v/glm-4.5v 已在 2026-10 下架勿用，视觉用 glm-4.6v / glm-4.6v-flash；qwen3-vl-plus/flash/max 为新旗舰，qwen-vl-max 旧版仍在售
+- 发包前 lintRelease 零 Error，SSH/直推后 gh release create v0.8.52 已发
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
