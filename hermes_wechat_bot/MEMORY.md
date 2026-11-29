@@ -214,6 +214,11 @@
 - 坑：`WindowInsets.isImeVisible` 是实验性 API，ChatScreen 必须加 `@OptIn(ExperimentalLayoutApi::class)` 并 import，否则编译报 "The API of this layout is experimental"
 - 规则：**给自定义底栏预留的 inset，键盘弹起时要归零**——imePadding 已把内容推到键盘上方，再叠加固定 navInset 会空出一大截；多个使用点要一起换，别只改输入栏
 
+## 2026-11-29 移除底部「已启用」技能提示条（v0.8.61）
+- 用户：底部常驻的「已启用 love-companion」提示条不要了
+- 删除 ChatScreen 里独立玻璃气泡整块（backdrop/glass 分支 + 圆点 + MonoStyle 文本）、专用的 activeSkillNames() 函数、相关注释；spacedBy 保持 3dp（只剩图片胶囊和输入框之间）
+- 规则：**底部输入区保持极简，不放常驻状态提示条**（技能启用状态在设置页看即可）；与「多模态名去『看图』后缀」「预设不写免费字样」同源——用户反复倾向去掉一切冗余标注，做 UI 时默认不主动加常驻提示
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
