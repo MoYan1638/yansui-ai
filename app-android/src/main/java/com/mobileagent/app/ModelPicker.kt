@@ -218,7 +218,7 @@ object ModelPresets {
 
     /** 顶栏展示名：命中预设用预设名；否则在自定义供应商里按模型名找自定义片名；都没有就原样显示模型 id */
     fun displayName(model: String?, customProviders: List<com.mobileagent.app.CustomProvider> = emptyList()): String {
-        if (model == null) return "选择模型"
+        if (model == null) return "暂未选择模型"
         all.firstOrNull { it.model == model }?.let { return it.name }
         customProviders.firstOrNull { it.model == model }?.let { return it.name }
         return model
