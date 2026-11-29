@@ -704,10 +704,6 @@ fun ChatScreen(
         if (engine.clearStreamEntry(streamIndexOf(idx))) items.removeAt(idx) else toast("任务执行中，稍后再试")
     }
 
-    fun activeSkillNames() = engine.skills
-        .filter { engine.isSkillEnabled(it.name) }
-        .joinToString(" · ") { it.name }
-
     /** 开新话题：当前对话归档进历史，上下文重置，界面上方旧记录保留 */
     fun startNewTopic() {
         if (running) return
@@ -1024,8 +1020,7 @@ fun ChatScreen(
             )
         }
 
-        // 输入栏：悬浮柔光玻璃胶囊（原型：input-chip + 方形 accent 发送键 + skill-hint）
-        // 输入气泡与「已启用」技能提示拆成两个独立气泡
+        // 输入栏：悬浮柔光玻璃胶囊（原型：input-chip + 方形 accent 发送键）
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1297,50 +1292,6 @@ fun ChatScreen(
                     }
                 }
             }
-            }
-
-            // 「已启用」技能提示：独立小玻璃气泡，与输入气泡/导航栏同宽对齐
-            val hint = activeSkillNames()
-            if (hint.isNotBlank()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (realGlass) {
-                                Modifier.drawBackdrop(
-                                    backdrop = backdrop,
-                                    shape = { Capsule() },
-                                    effects = {
-                                        vibrancy()
-                                        blur(8.dp.toPx())
-                                    },
-                                    onDrawSurface = {
-                                        drawRect(
-                                            if (darkTheme) Color(0xFF121418).copy(alpha = 0.22f)
-                                            else Color.White.copy(alpha = 0.45f)
-                                        )
-                                    }
-                                )
-                            } else {
-                                Modifier.glass(shape = RoundedCornerShape(14.dp), elevation = 8.dp)
-                            }
-                        )
-                        .padding(start = 12.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "已启用 $hint",
-                        style = MonoStyle,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
         }

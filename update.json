@@ -1,7 +1,7 @@
 {
-  "version": "0.8.60",
-  "code": 96,
-  "notes": "修复键盘弹起时输入区与键盘间空白过大：键盘可见时取消底部导航栏的 86dp 预留，并收紧输入框与技能提示的间距。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.60/yansui-ai-0.8.60-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.60/yansui-ai-0.8.60-release.apk"
+  "version": "0.8.61",
+  "code": 97,
+  "notes": "移除输入框下方的「已启用 love-companion」技能提示条，底部输入区更简洁。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.61/yansui-ai-0.8.61-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.61/yansui-ai-0.8.61-release.apk"
 }
