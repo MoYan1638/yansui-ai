@@ -1660,7 +1660,7 @@ fun SettingsScreen(
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    "你的随身 AI 助手 · v$currentVer",
+                                    "言赴岁安 · 让AI常伴 · v$currentVer",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2514,11 +2514,11 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "把大模型装进口袋。支持多供应商 API、多模态看图、技能扩展与本地备份，手机零负担。",
+                        "言赴岁安 · 让AI常伴。把大模型装进口袋：多供应商 API、多模态看图、技能扩展与本地备份，手机零负担。",
                         style = MaterialTheme.typography.bodySmall,
                         lineHeight = 19.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                   )
                     Text(
                         "版本 v$currentVer",
                         style = MaterialTheme.typography.bodySmall,

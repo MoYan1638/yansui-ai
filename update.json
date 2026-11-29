@@ -1,7 +1,7 @@
 {
-  "version": "0.8.69",
-  "code": 105,
-  "notes": "紧急修复 v0.8.68 打开即闪退：设置主页介绍卡的应用图标使用了 AdaptiveIcon XML，部分设备上 painterResource 不支持导致启动崩溃；已改为从系统读取应用图标位图，启动即崩的问题解决。v0.8.68 的其余改动（配色层级/圆角归档/去硬描边/导航气泡对齐）保留。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.69/yansui-ai-0.8.69-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.69/yansui-ai-0.8.69-release.apk"
+  "version": "0.8.70",
+  "code": 106,
+  "notes": "品牌语统一：应用介绍卡与关于面板的标语统一为「言赴岁安 · 让AI常伴」，与启动页保持一致。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.70/yansui-ai-0.8.70-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.70/yansui-ai-0.8.70-release.apk"
 }
