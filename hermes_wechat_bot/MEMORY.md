@@ -1,5 +1,16 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-30 v0.8.68 全量启动闪退：painterResource 不支持 AdaptiveIcon（重大事故复盘）
+- **事故**：v0.8.68 打开即闪退，所有用户不可用。根因：设置主页介绍卡 `Image(painterResource(R.mipmap.ic_launcher))`——项目有 `mipmap-anydpi-v26/ic_launcher.xml`（自适应图标 XML），painterResource 只支持 VectorDrawable/位图，遇到 AdaptiveIcon XML 抛 `IllegalArgumentException: Only VectorDrawables and rasterized asset types are supported`；HorizontalPager `beyondViewportPageCount=2` 三页常驻 → 启动即组合 SettingsScreen → 介绍卡图标加载即崩，**用户不需要进设置页也会闪退**，所以表现为"打开就闪退"
+- **为什么 0.8.66/0.8.67 没炸**：用户实际上没装这两版（0.8.65 → 0.8.68），崩溃一直存在只是没被真机跑过——**发版前真机冒烟（启动+进设置页）必须做**，编译+lint 过 ≠ 能跑
+- **修复**：改 `ctx.packageManager.getApplicationIcon(ctx.packageName).toBitmap()`（androidx.core 的 Drawable.toBitmap 能画 AdaptiveIcon）+ remember 缓存 + null 兜底回退"言"字；避免任何对 AdaptiveIcon 的 painterResource
+- **排查路径**：电脑没 PATH adb，但 `D:\Android\Sdk\platform-tools\adb.exe` 存在（还有 scrcpy 里一份）；`adb logcat -b crash -d` 崩溃缓冲区里混着其他 App 的旧崩溃，**按时间戳过滤才能拿到本次的 FATAL 头部**（grep "FATAL EXCEPTION" + Process 名不对——包名是 com.yansui.app 而 R8 栈帧仍是 com.mobileagent.app 类名）；启动 Activity 实际是 `com.yansui.app/com.mobileagent.app.MainActivity`（applicationId 与包名不同，am start 不能猜类名，用 `cmd package resolve-activity --brief` 查）
+- **验证**：adb install -r + am start + pidof 存活 + 进设置页点击 + logcat 无新崩溃；screencap 全黑是息屏/MIUI 权限，不算验证失败
+- **规则**：
+  - **AdaptiveIcon XML 永远不能进 painterResource**；App 内显示应用图标一律 PackageManager.getApplicationIcon().toBitmap()
+  - **发版流程加一步**：assembleRelease 后 adb 直连真机安装启动冒烟（无线调试已常连），通过再传 Release
+  - 用户报"闪退"第一步就抓 logcat，别靠猜
+
 ## 2026-11-30 UI 现代化整备（配色层级/圆角归档/去硬描边）
 - 用户要求"全面优化 UI、告别陈旧观感"。对着代码盘点后做了 6 项，全部低风险路径（主题一处改全局 + 批量小改），编译 lint 零 Error：
   1. **配色补层级**（Theme.kt）：补齐 M3 surfaceContainerLowest/Low/Container/High/Highest（夜 14171A→2C3138 递进、昼 FFFFFF→E6E7E3）+ primaryContainer/onPrimaryContainer（夜 14454A/B8E9EE、昼 DDF2E4/00391F，芯片/强调底用）+ outline 柔化（夜 33373D→3A4048）+ outlineVariant。surfaceContainer 系列参数需要 material3 1.2+，本项目支持
