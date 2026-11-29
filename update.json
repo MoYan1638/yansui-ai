@@ -1,7 +1,7 @@
 {
-  "version": "0.8.63",
-  "code": 99,
-  "notes": "弹窗加入场淡入缩放与退场动画，模型选择行、自定义接口行、新增入口加按压缩放反馈，交互不再生硬。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.63/yansui-ai-0.8.63-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.63/yansui-ai-0.8.63-release.apk"
+  "version": "0.8.64",
+  "code": 100,
+  "notes": "视觉质感升级：拉开色板层次、正文放松行高、标题补字重，气泡与设置卡片去硬描边改微阴影浮起，圆角更舒展。液态玻璃底栏/输入栏保持不变。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.64/yansui-ai-0.8.64-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.64/yansui-ai-0.8.64-release.apk"
 }

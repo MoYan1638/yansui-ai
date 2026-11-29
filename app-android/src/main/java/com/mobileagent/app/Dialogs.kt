@@ -94,13 +94,13 @@ fun AppDialog(
             )
         ) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-                shadowElevation = 12.dp,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                shadowElevation = 18.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp)) {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
                     // 标题加粗加大（M3 弹窗的标题槽自带 headline 样式，自绘后要补上）
                     CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge) {
                         title()

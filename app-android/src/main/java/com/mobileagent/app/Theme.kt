@@ -23,19 +23,26 @@ import androidx.compose.ui.unit.sp
 val AccentDark = Color(0xFF39C5CF)   // 电光青
 val AccentLight = Color(0xFF4FBE7D)  // 信号绿
 
-// 夜间中性色
+// 夜间中性色：背景保持不动（玻璃采样底），只提亮卡片/气泡层，拉开层次让内容"浮"起来
 private val DarkBg = Color(0xFF101214)
-private val DarkSurface = Color(0xFF17191D)
-private val DarkSurfaceHigh = Color(0xFF22252A)
+private val DarkSurface = Color(0xFF1C1F24)
+private val DarkSurfaceHigh = Color(0xFF272B32)
 private val DarkText = Color(0xFFE8EAED)
 private val DarkTextDim = Color(0xFF9AA0A6)
 
-// 白天中性色
+// 白天中性色：背景不动（玻璃采样底），卡片纯白、次级层浅灰，形成干净三层
 private val LightBg = Color(0xFFF7F7F5)
 private val LightSurface = Color(0xFFFFFFFF)
-private val LightSurfaceHigh = Color(0xFFEFEFEC)
+private val LightSurfaceHigh = Color(0xFFF0F1EE)
 private val LightText = Color(0xFF1A1C1E)
 private val LightTextDim = Color(0xFF6B6F73)
+
+/** 字体层级：标题补字重、正文放松行高，让信息有主次（玻璃区文字用显式字号，不受影响） */
+private val AppTypography = Typography(
+    titleLarge = Typography().titleLarge.copy(fontWeight = FontWeight.SemiBold),
+    titleMedium = Typography().titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    bodyMedium = Typography().bodyMedium.copy(lineHeight = 22.sp)
+)
 
 private val DarkScheme = darkColorScheme(
     primary = AccentDark,
@@ -81,7 +88,7 @@ fun MobileAgentTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     MaterialTheme(
         colorScheme = if (dark) DarkScheme else LightScheme,
-        typography = Typography(),
+        typography = AppTypography,
         content = content
     )
 }

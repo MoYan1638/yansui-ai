@@ -315,18 +315,15 @@ private fun Bubble(
     ) {
         Surface(
             shape = RoundedCornerShape(
-                topStart = if (isUser) 10.dp else 4.dp,
-                topEnd = if (isUser) 4.dp else 10.dp,
-                bottomStart = 10.dp,
-                bottomEnd = 10.dp
+                topStart = if (isUser) 18.dp else 6.dp,
+                topEnd = if (isUser) 6.dp else 18.dp,
+                bottomStart = 18.dp,
+                bottomEnd = 18.dp
             ),
-            color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+            // 去描边：靠柔和色差 + 微阴影浮起，比一圈硬边框更有质感；用户气泡强调色更实一点
+            color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
             else MaterialTheme.colorScheme.surface,
-            border = BorderStroke(
-                1.dp,
-                if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-                else MaterialTheme.colorScheme.outline
-            ),
+            shadowElevation = 2.dp,
             modifier = Modifier
                 .widthIn(max = maxBubbleWidth)
                 .combinedClickable(
@@ -371,8 +368,8 @@ private fun Bubble(
                 }
                 Text(
                     text,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
