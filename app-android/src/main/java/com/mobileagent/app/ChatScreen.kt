@@ -110,6 +110,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -369,6 +374,7 @@ private fun Bubble(
     quote: String? = null,
     thumbs: List<String> = emptyList(),
     onThumbTap: (String) -> Unit = {},
+    markdown: Boolean = false,
     menuOpen: Boolean = false,
     onLongPress: () -> Unit = {},
     onDismissMenu: () -> Unit = {},
@@ -444,15 +450,26 @@ private fun Bubble(
                         thumbs.take(4).forEach { SentThumb(it, onClick = { onThumbTap(it) }) }
                     }
                 }
-                Text(
-                    text,
-                    modifier = Modifier.padding(
-                        horizontal = 15.dp,
-                        vertical = if (thumbs.isNotEmpty()) 8.dp else 12.dp
-                    ),
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                if (markdown) {
+                    // AI 回复：轻量 Markdown 可视化（加粗/标题/列表/代码块/分割线等）
+                    MarkdownText(
+                        text,
+                        modifier = Modifier.padding(
+                            horizontal = 15.dp,
+                            vertical = if (thumbs.isNotEmpty()) 8.dp else 12.dp
+                        )
+                    )
+                } else {
+                    Text(
+                        text,
+                        modifier = Modifier.padding(
+                            horizontal = 15.dp,
+                            vertical = if (thumbs.isNotEmpty()) 8.dp else 12.dp
+                        ),
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
         if (menuOpen) {
@@ -577,6 +594,192 @@ private fun ImagePreviewDialog(path: String, onDismiss: () -> Unit) {
                         }
                 )
             } ?: CircularProgressIndicator(color = Color.White.copy(alpha = 0.6f))
+        }
+    }
+}
+
+// ---------- 轻量 Markdown 渲染（AI 回复：标题/加粗/斜体/行内码/代码块/列表/引用/分割线） ----------
+
+private sealed interface MdBlock {
+    data class Heading(val level: Int, val text: String) : MdBlock
+    data class Paragraph(val text: String) : MdBlock
+    data class ListItem(val marker: String, val text: String) : MdBlock
+    data class Quote(val text: String) : MdBlock
+    data class Code(val code: String) : MdBlock
+    object Hr : MdBlock
+}
+
+/** 块级解析：不追求全量 spec，覆盖模型回复常见的 90% 场景，解析失败原文展示不炸 */
+private fun parseMarkdown(src: String): List<MdBlock> = runCatching {
+    val blocks = mutableListOf<MdBlock>()
+    val lines = src.replace("\r\n", "\n").split('\n')
+    val para = StringBuilder()
+    fun flushPara() {
+        val t = para.toString().trim()
+        if (t.isNotEmpty()) blocks.add(MdBlock.Paragraph(t))
+        para.clear()
+    }
+    val headingRe = Regex("^(#{1,4})\\s+(.*)")
+    val listRe = Regex("^(?:[-*•]\\s+|\\d{1,3}[.、)]\\s+)(.*)")
+    val orderRe = Regex("^\\d{1,3}[.、)]")
+    val quoteRe = Regex("^>\\s?(.*)")
+    var i = 0
+    while (i < lines.size) {
+        val trimmed = lines[i].trim()
+        when {
+            trimmed.startsWith("```") -> {
+                flushPara()
+                i++
+                val code = StringBuilder()
+                while (i < lines.size && !lines[i].trim().endsWith("```")) {
+                    code.appendLine(lines[i]); i++
+                }
+                if (i < lines.size) i++ // 吃掉收尾 ```
+                blocks.add(MdBlock.Code(code.toString().trimEnd()))
+            }
+            headingRe.matches(trimmed) -> {
+                flushPara()
+                val m = headingRe.find(trimmed)!!
+                blocks.add(MdBlock.Heading(m.groupValues[1].length, m.groupValues[2].trim()))
+                i++
+            }
+            trimmed.length >= 3 && (trimmed.all { it == '-' } || trimmed.all { it == '*' } || trimmed.all { it == '_' }) -> {
+                flushPara()
+                blocks.add(MdBlock.Hr)
+                i++
+            }
+            quoteRe.matches(trimmed) -> {
+                flushPara()
+                val q = StringBuilder(quoteRe.find(trimmed)!!.groupValues[1])
+                i++
+                while (i < lines.size && quoteRe.matches(lines[i].trim())) {
+                    q.append('\n').append(quoteRe.find(lines[i].trim())!!.groupValues[1]); i++
+                }
+                blocks.add(MdBlock.Quote(q.toString()))
+            }
+            listRe.matches(trimmed) -> {
+                flushPara()
+                val marker = if (orderRe.containsMatchIn(trimmed)) orderRe.find(trimmed)!!.value else "•"
+                blocks.add(MdBlock.ListItem(marker, listRe.find(trimmed)!!.groupValues[1]))
+                i++
+            }
+            trimmed.isEmpty() -> { flushPara(); i++ }
+            else -> {
+                if (para.isNotEmpty()) para.append('\n')
+                para.append(trimmed)
+                i++
+            }
+        }
+    }
+    flushPara()
+    blocks
+}.getOrDefault(listOf(MdBlock.Paragraph(src)))
+
+/** 行内渲染：**加粗** / *斜体* / `行内码`；未闭合的符号原样保留 */
+private fun inlineMarkdown(s: String, codeBg: Color, codeFg: Color): AnnotatedString {
+    val b = AnnotatedString.Builder()
+    var i = 0
+    while (i < s.length) {
+        when {
+            s.startsWith("**", i) -> {
+                val end = s.indexOf("**", i + 2)
+                if (end > i + 2) {
+                    b.pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+                    b.append(s.substring(i + 2, end))
+                    b.pop()
+                    i = end + 2
+                } else { b.append("**"); i += 2 }
+            }
+            s[i] == '`' -> {
+                val end = s.indexOf('`', i + 1)
+                if (end > i + 1) {
+                    b.pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg, color = codeFg))
+                    b.append(s.substring(i + 1, end))
+                    b.pop()
+                    i = end + 1
+                } else { b.append('`'); i++ }
+            }
+            s[i] == '*' -> {
+                val end = s.indexOf('*', i + 1)
+                if (end > i + 1 && s.substring(i + 1, end).none { it == ' ' }) {
+                    b.pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
+                    b.append(s.substring(i + 1, end))
+                    b.pop()
+                    i = end + 1
+                } else { b.append('*'); i++ }
+            }
+            else -> { b.append(s[i]); i++ }
+        }
+    }
+    return b.toAnnotatedString()
+}
+
+@Composable
+private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
+    val blocks = remember(text) { parseMarkdown(text) }
+    val codeBg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val codeFg = MaterialTheme.colorScheme.onSurface
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        blocks.forEach { b ->
+            when (b) {
+                is MdBlock.Heading -> Text(
+                    inlineMarkdown(b.text, codeBg, codeFg),
+                    style = when (b.level) {
+                        1 -> MaterialTheme.typography.titleLarge
+                        2 -> MaterialTheme.typography.titleMedium
+                        else -> MaterialTheme.typography.titleSmall
+                    }.copy(lineHeight = 26.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                is MdBlock.Paragraph -> Text(
+                    inlineMarkdown(b.text, codeBg, codeFg),
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                is MdBlock.ListItem -> Row {
+                    Text(
+                        b.marker + " ",
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        inlineMarkdown(b.text, codeBg, codeFg),
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                is MdBlock.Quote -> Surface(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        inlineMarkdown(b.text, codeBg, codeFg),
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+                is MdBlock.Code -> Surface(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        b.code,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.5.sp,
+                        lineHeight = 19.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+                MdBlock.Hr -> HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+                )
+            }
         }
     }
 }
@@ -1193,6 +1396,7 @@ fun ChatScreen(
                         Bubble(
                             text = m.text,
                             isUser = false,
+                            markdown = true,
                             menuOpen = menuIdx == idx,
                             onLongPress = { menuIdx = idx },
                             onDismissMenu = { menuIdx = -1 },
