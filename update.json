@@ -1,7 +1,7 @@
 {
-  "version": "0.8.76",
-  "code": 112,
-  "notes": "修复打开应用后聊天记录不自动定位到底部的问题：恢复历史直接跳到最新消息，长回复也能准确落底。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.76/yansui-ai-0.8.76-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.76/yansui-ai-0.8.76-release.apk"
+  "version": "0.8.77",
+  "code": 113,
+  "notes": "新增文件附件：输入栏 📄 按钮选文本文件（代码/文档等，≤200KB）随消息发送，AI 直接读全文；气泡显示附件名，最多 3 个。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.77/yansui-ai-0.8.77-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.77/yansui-ai-0.8.77-release.apk"
 }

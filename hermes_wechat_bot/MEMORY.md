@@ -407,3 +407,5 @@
   - 坑：Compose FontStyle 在 androidx.compose.ui.text.font 包，不在 text.style
 - 工具坑（连续犯 7 次）：Bash 工作目录每条命令后重置，./gradlew 与裸 git 反复 not found/not a git repository；对策=git -C <abs>、gradlew 用 <abs>/gradlew -p <abs>，或命令开头显式 cd &&；同一命令失败后禁止原样重试
 - 冒烟标准动作补全：am start 的 Activity 全名是 com.yansui.app/com.mobileagent.app.MainActivity（包名≠命名空间），写错报 "Activity does not exist" 而非崩溃
+- v0.8.76 滚动修复（两层坑）：① 时序——恢复历史 effect 先把 seenSize 设成 items.size，items.size 监听 effect 判断「变大」恒假，滚动分支永不执行 → 打开停在顶部；对策=在加载 effect 里直接跳。② Compose 坑——LazyListState.scrollToItem(lastIndex) 语义是「末条顶边对齐视口顶」，末条比屏高（长 Markdown 回复）时不会被钳制到底，视觉上停在半截；对策=snapToChatEnd：scrollToItem 后 while(canScrollForward) scrollBy(viewportEndOffset) 续滚。另 rememberLazyListState 在旧版无 isScrolledToTheBottom()，用 canScrollForward 判断
+- gh release create 与 git push 走的通道可用性不同：git push 502 时 gh 往往还能用；先建 release 后补 push 也行

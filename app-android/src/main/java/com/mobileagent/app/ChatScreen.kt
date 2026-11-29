@@ -135,8 +135,8 @@ import kotlinx.coroutines.withContext
 
 /** 会话流条目：用户气泡 / Agent 气泡 / 工具执行卡片（原型三态）/ meta 行 */
 private sealed interface ChatItem {
-    /** 用户气泡；imageFiles=已发图缩略图文件路径（落盘持久，重启后仍显示） */
-    data class User(val text: String, val quote: String? = null, val imageFiles: List<String> = emptyList()) : ChatItem
+    /** 用户气泡；imageFiles=已发图缩略图文件路径（落盘持久，重启后仍显示）；files=随消息发出的附件文件名（内容不落盘） */
+    data class User(val text: String, val quote: String? = null, val imageFiles: List<String> = emptyList(), val files: List<String> = emptyList()) : ChatItem
     data class Agent(val text: String) : ChatItem
     data class Meta(val rounds: Int, val maxRounds: Int, val tokens: Int, val skills: Int) : ChatItem
     /** 会话分隔：新话题开始处（旧记录保留在上方） */
@@ -158,6 +158,9 @@ private val FailColor = Color(0xFFE05A5A)
 
 /** 待发送的一张图：原 Uri + 异步解码出的缩略图；failed=三层解码都失败（UI 标“解码失败”） */
 private data class PendingImage(val uri: Uri, val thumb: Bitmap? = null, val failed: Boolean = false)
+
+/** 待发送文本附件：选中即读入内存（≤200KB 文本类文件），随下一条消息发出 */
+private data class PendingFile(val name: String, val content: String)
 
 /** 单次最多带几张图，避免一次选满相册把请求撑爆 */
 private const val MAX_PENDING_IMAGES = 9
@@ -384,6 +387,7 @@ private fun Bubble(
     isUser: Boolean,
     quote: String? = null,
     thumbs: List<String> = emptyList(),
+    files: List<String> = emptyList(),
     onThumbTap: (String) -> Unit = {},
     markdown: Boolean = false,
     menuOpen: Boolean = false,
@@ -459,6 +463,30 @@ private fun Bubble(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         thumbs.take(4).forEach { SentThumb(it, onClick = { onThumbTap(it) }) }
+                    }
+                }
+                // 已发附件：文件名胶囊，点击无效仅展示（内容已随消息入上下文）
+                if (files.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(start = 15.dp, end = 15.dp, top = if (thumbs.isNotEmpty()) 6.dp else 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        files.take(3).forEach { fn ->
+                            Surface(
+                                shape = RoundedCornerShape(7.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                            ) {
+                                Text(
+                                    "📄 $fn",
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .widthIn(max = 180.dp)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
                 if (markdown) {
@@ -1014,10 +1042,15 @@ fun ChatScreen(
     var previewPath by remember { mutableStateOf<String?>(null) } // 全屏图片预览的文件路径
     // 多模态：待发送的图片列表（Uri + 缩略图），随下一条消息发出，发出即清
     var pendingImages by remember { mutableStateOf<List<PendingImage>>(emptyList()) }
+    var pendingFiles by remember { mutableStateOf<List<PendingFile>>(emptyList()) }
     val main = remember { Handler(Looper.getMainLooper()) }
     val ctxRef = LocalContext.current
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+
+    fun toast(msg: String) {
+        android.widget.Toast.makeText(ctxRef, msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
 
     // 追问挂上引用后直接聚焦输入框、弹键盘
     LaunchedEffect(quotedText) {
@@ -1044,6 +1077,44 @@ fun ChatScreen(
                     }
                 }.start()
             }
+        }
+    }
+
+    // 文件选择：SAF 单选任意文件，仅收文本类（≤200KB）；二进制（PDF/图片等）明确拒绝
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            Thread {
+                fun readBack(): Pair<String, Pair<String, String?>>? = runCatching {
+                    val name = ctxRef.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        val idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (c.moveToFirst() && idx >= 0) c.getString(idx) else "附件"
+                    } ?: "附件"
+                    val bytes = ctxRef.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: return@runCatching "FAIL" to (name to null)
+                    if (bytes.size > 200_000) return@runCatching "TOO_BIG" to (name to null)
+                    val text = String(bytes, Charsets.UTF_8)
+                    // 二进制检测：控制字符（除换行制表）/ 替换符占比过高视为非文本
+                    val controls = text.count { (it < ' ' && it !in "\n\r\t") || it == '\uFFFD' }
+                    if (text.isNotEmpty() && controls * 100 > text.length * 5) {
+                        return@runCatching "BINARY" to (name to null)
+                    }
+                    "OK" to (name to text)
+                }.getOrNull()
+                val result = readBack()
+                main.post {
+                    val (status, meta) = (result ?: ("FAIL" to ("附件" to null)))
+                    val (name, content) = meta
+                    when (status) {
+                        "FAIL" -> toast("文件读取失败")
+                        "TOO_BIG" -> toast("「$name」超过 200KB，请精简后再发")
+                        "BINARY" -> toast("「$name」不是文本文件（PDF/图片等暂不支持）")
+                        else -> {
+                            if (pendingFiles.size >= 3) toast("最多同时附 3 个文件")
+                            else pendingFiles = pendingFiles + PendingFile(name, content ?: "")
+                        }
+                    }
+                }
+            }.start()
         }
     }
 
@@ -1094,10 +1165,6 @@ fun ChatScreen(
         menuIdx = -1 // 列表结构变化时收起长按菜单，避免下标错位
     }
 
-    fun toast(msg: String) {
-        android.widget.Toast.makeText(ctxRef, msg, android.widget.Toast.LENGTH_SHORT).show()
-    }
-
     fun shareText(content: String) {
         val i = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -1131,20 +1198,29 @@ fun ChatScreen(
     fun send() {
         val text = input.trim()
         val imgs = pendingImages
+        val files = pendingFiles
         val hasImage = imgs.isNotEmpty()
-        if ((text.isEmpty() && !hasImage) || running) return
+        val hasFile = files.isNotEmpty()
+        if ((text.isEmpty() && !hasImage && !hasFile) || running) return
         if (currentModel == null) { showPicker = true; return } // 未连接模型：先把选模型弹层弹出来
         val quote = quotedText?.trim()?.takeIf { it.isNotBlank() }
-        val tag = if (imgs.size > 1) "[图片×${imgs.size}]" else "[图片]"
+        val imgTag = if (imgs.size > 1) "[图片×${imgs.size}]" else "[图片]"
+        val fileTag = if (files.size > 1) "[文件×${files.size}]" else if (files.isNotEmpty()) "[文件] ${files[0].name}" else ""
+        // 气泡显示：附件名/图片数 + 用户文字；附件全文不进气泡（太长），只随 prompt 发给模型
+        val tags = listOfNotNull(imgTag.takeIf { hasImage }, fileTag.takeIf { hasFile })
         val displayText = when {
-            hasImage && text.isNotEmpty() -> "$tag $text"
-            hasImage -> tag
+            text.isNotEmpty() -> (tags + text).joinToString(" ")
+            tags.isNotEmpty() -> tags.joinToString(" ")
             else -> text
         }
         // 引用上文时给模型带上出处；纯发图无文字时给个默认指令
         val imageHint = if (imgs.size > 1) "帮我看看这些图片" else "帮我看看这张图片"
-        val prompt = if (quote == null) text.ifBlank { imageHint }
-            else "（引用上文：${quote.take(500)}）\n\n${text.ifBlank { imageHint }}"
+        val baseText = text.ifBlank { if (hasFile) "请阅读我附上的文件" else imageHint }
+        val prompt = if (quote == null) baseText
+            else "（引用上文：${quote.take(500)}）\n\n${baseText}"
+        // 附件全文拼在 prompt 尾部，用围栏包住防格式冲突；模型读完按用户指令处理
+        val fileBlock = files.joinToString("\n\n") { f -> "【附件文件：${f.name}】\n<file>\n${f.content}\n</file>" }
+        val fullPrompt = if (hasFile) "$prompt\n\n以下是随消息附上的文件内容：\n$fileBlock" else prompt
         input = ""
         quotedText = null
         // 已解码出的缩略图立刻落盘：气泡显示 + 会话流持久（重启后历史里图仍在）
@@ -1154,8 +1230,9 @@ fun ChatScreen(
         }
         val imageFiles = thumbFiles.filterNotNull()
         pendingImages = emptyList()
+        pendingFiles = emptyList()
         running = true
-        items += ChatItem.User(displayText, quote, imageFiles)
+        items += ChatItem.User(displayText, quote, imageFiles, files.map { it.name })
         val userItemIdx = items.lastIndex
         engine.beginTurn(displayText, quote, imageFiles) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
         var toolSeq = 0
@@ -1191,7 +1268,7 @@ fun ChatScreen(
                 main.post { items += ChatItem.Agent("⚠ 附带的图片没能读取（可能是云相册原图未下载到本机），本次只发送了文字。可先在相册里打开该图再重试。") }
             }
             engine.send(
-                input = prompt,
+                input = fullPrompt,
                 imageBase64s = imgB64s,
                 onToolStart = { name, args ->
                     main.post {
@@ -1412,6 +1489,7 @@ fun ChatScreen(
                             isUser = true,
                             quote = m.quote,
                             thumbs = m.imageFiles,
+                            files = m.files,
                             onThumbTap = { previewPath = it },
                             menuOpen = menuIdx == idx,
                             onLongPress = { menuIdx = idx },
@@ -1566,6 +1644,68 @@ fun ChatScreen(
                     }
                 }
             }
+            // 待发送文件附件：文件名胶囊横排，各自可删
+            AnimatedVisibility(
+                visible = pendingFiles.isNotEmpty(),
+                enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (darkTheme) Color(0xFF1B1E23) else Color.White.copy(alpha = 0.94f),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            pendingFiles.forEach { pf ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "📄 ${pf.name}",
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 160.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            "✕",
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .clickable { pendingFiles = pendingFiles.filterNot { it.name == pf.name } }
+                                                .padding(3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "${pendingFiles.size} 个",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1694,6 +1834,21 @@ fun ChatScreen(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                         )
                     }
+                    // 附件按钮：文本类文件（≤200KB）随消息发出，模型直接读全文
+                    Surface(
+                        onClick = { filePicker.launch("*/*") },
+                        enabled = !running,
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        Text(
+                            "📄",
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                        )
+                    }
                     BasicTextField(
                         value = input,
                         onValueChange = { input = it },
@@ -1722,7 +1877,7 @@ fun ChatScreen(
                     val sendInteraction = remember { MutableInteractionSource() }
                     val sendPressed by sendInteraction.collectIsPressedAsState()
                     val sendScale by animateFloatAsState(if (sendPressed) 0.88f else 1f, label = "sendScale")
-                    val sendActive = !running && (input.isNotBlank() || pendingImages.isNotEmpty())
+                    val sendActive = !running && (input.isNotBlank() || pendingImages.isNotEmpty() || pendingFiles.isNotEmpty())
                     val sendBg by animateColorAsState(
                         targetValue = if (sendActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                         animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendBg"
