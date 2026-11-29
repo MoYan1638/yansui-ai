@@ -175,6 +175,13 @@
 - 保留：AgentEngine.kt:196 `else -> "openai"` 与 Screens.kt:711 `family = "openai"` 是 OpenAI 兼容协议的 family 默认值，跟供应商片无关，不能删
 - 规则：用户说「去掉某供应商」时，只删展示/可选列表项，别动协议兼容层的 family 默认值——那是接口格式标识不是厂商
 
+## 2026-11-29 顶栏显示"1"不是 bug，是配置里真实存的模型名（v0.8.55）
+- 用户报：没选模型时右上角显示"1"，期望"暂未选择模型"
+- 排查链：顶栏 Text(displayName(currentModel)) → currentModel = engine.config?.model → displayName(null) 返回"选择模型"，非 null 不匹配预设/自定义就原样显示 model id → 显示"1"说明 config.json 里 model 真的是"1"
+- 全局核对所有 saveConfig/ModelConfig.save 调用点：参数全为强类型 String，无错位；引擎初始化无兜底写入 → "1"只能来自用户手填（测保存/自定义接口时在 MODEL 框填的）
+- 修复：displayName(null) 文案「选择模型」→「暂未选择模型」（用户要求）；"1"本身不动——手填模型名原样显示是自定义接口的特性，无法也无须启发式判断"像不像模型名"
+- 规则：用户报"显示了奇怪的值"时，先分清是渲染 bug 还是数据本身就是那个值（查数据源头，别急着改渲染）；文案类小改动也要走完整发包流程
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
