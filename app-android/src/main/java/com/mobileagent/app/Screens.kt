@@ -1137,6 +1137,29 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        // 技能市场入口（SkillHub）：内置浏览器浏览第三方技能；网页里「分享」技能全文到言岁AI 即可安装
+        val skCtx = androidx.compose.ui.platform.LocalContext.current
+        Surface(
+            onClick = { BrowserActivity.start(skCtx, "https://www.skillhub.cn/skills") },
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Text(
+                    "🛍 技能市场 · SkillHub",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    "两万多个第三方技能；在浏览器中「分享」技能全文到言岁AI 即一键安装",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         // 搜索框
         Surface(
             shape = RoundedCornerShape(12.dp),

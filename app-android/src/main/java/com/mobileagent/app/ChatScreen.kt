@@ -109,6 +109,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -644,7 +646,9 @@ private sealed interface MdBlock {
     data class Paragraph(val text: String) : MdBlock
     data class ListItem(val marker: String, val text: String) : MdBlock
     data class Quote(val text: String) : MdBlock
-    data class Code(val code: String) : MdBlock
+    data class Code(val code: String, val lang: String) : MdBlock
+    /** 轻量表格：表头 + 数据行（列宽均分，不做列对齐测量） */
+    data class Table(val header: List<String>, val rows: List<List<String>>) : MdBlock
     object Hr : MdBlock
 }
 
@@ -668,13 +672,14 @@ private fun parseMarkdown(src: String): List<MdBlock> = runCatching {
         when {
             trimmed.startsWith("```") -> {
                 flushPara()
+                val lang = trimmed.removePrefix("```").trim().take(24)
                 i++
                 val code = StringBuilder()
                 while (i < lines.size && !lines[i].trim().endsWith("```")) {
                     code.appendLine(lines[i]); i++
                 }
                 if (i < lines.size) i++ // 吃掉收尾 ```
-                blocks.add(MdBlock.Code(code.toString().trimEnd()))
+                blocks.add(MdBlock.Code(code.toString().trimEnd(), lang))
             }
             headingRe.matches(trimmed) -> {
                 flushPara()
@@ -695,6 +700,28 @@ private fun parseMarkdown(src: String): List<MdBlock> = runCatching {
                     q.append('\n').append(quoteRe.find(lines[i].trim())!!.groupValues[1]); i++
                 }
                 blocks.add(MdBlock.Quote(q.toString()))
+            }
+            trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.count { it == '|' } >= 2 -> {
+                // 表格：首行表头，第二行 |---|---| 分隔线，后续数据行；不像表格的竖线行落回段落
+                val sepRe = Regex("^\\|?[\\s:|-]*\\|?$")
+                val next = lines.getOrNull(i + 1)?.trim() ?: ""
+                if (next.contains('-') && sepRe.matches(next)) {
+                    flushPara()
+                    fun cells(line: String) = line.trim().trim('|').split('|').map { it.trim() }
+                    val header = cells(trimmed)
+                    i += 2
+                    val rows = mutableListOf<List<String>>()
+                    while (i < lines.size) {
+                        val l = lines[i].trim()
+                        if (!l.startsWith("|")) break
+                        rows.add(cells(l)); i++
+                    }
+                    blocks.add(MdBlock.Table(header, rows))
+                } else {
+                    if (para.isNotEmpty()) para.append('\n')
+                    para.append(trimmed)
+                    i++
+                }
             }
             listRe.matches(trimmed) -> {
                 flushPara()
@@ -799,20 +826,95 @@ private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
                         modifier = Modifier.padding(10.dp)
                     )
                 }
-                is MdBlock.Code -> Surface(
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        b.code,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.5.sp,
-                        lineHeight = 19.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
+                is MdBlock.Code -> {
+                    // 代码块：语言标签 + 一键复制；代码区横向滚动不折行
+                    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                    var copied by remember(b.code) { mutableStateOf(false) }
+                    LaunchedEffect(copied) {
+                        if (copied) { kotlinx.coroutines.delay(1500); copied = false }
+                    }
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    )
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(codeBg)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 10.dp, end = 4.dp, top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                b.lang.ifBlank { "代码" },
+                                style = MonoStyle,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                if (copied) "✓ 已复制" else "复制",
+                                fontSize = 11.sp,
+                                style = MonoStyle,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        clipboard.setText(AnnotatedString(b.code))
+                                        copied = true
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                        Text(
+                            b.code,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.5.sp,
+                            lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+                is MdBlock.Table -> {
+                    // 表格：均分列宽，表头加粗，行间细分隔线
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(codeBg)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+                            b.header.forEach { h ->
+                                Text(
+                                    inlineMarkdown(h, codeBg, codeFg),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))
+                        b.rows.forEachIndexed { ri, row ->
+                            if (ri > 0) HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                row.forEach { c ->
+                                    Text(
+                                        inlineMarkdown(c, codeBg, codeFg),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 MdBlock.Hr -> HorizontalDivider(
                     thickness = 0.5.dp,
@@ -1042,6 +1144,9 @@ fun ChatScreen(
     var previewPath by remember { mutableStateOf<String?>(null) } // 全屏图片预览的文件路径
     var exportReq by remember { mutableStateOf<ExportRequest?>(null) } // 导出面板当前请求（单条或整段对话）
     var exportBusy by remember { mutableStateOf(false) } // 导出写入中（防重复点击）
+    var stopping by remember { mutableStateOf(false) } // 用户点了停止，等当前轮收尾
+    var lastTurnPrompt by remember { mutableStateOf<String?>(null) } // 上一轮纯文本 prompt（重新生成用）
+    var skillOffer by remember { mutableStateOf<String?>(null) } // 分享内容疑似 SKILL.md，待确认保存为技能
     // 多模态：待发送的图片列表（Uri + 缩略图），随下一条消息发出，发出即清
     var pendingImages by remember { mutableStateOf<List<PendingImage>>(emptyList()) }
     var pendingFiles by remember { mutableStateOf<List<PendingFile>>(emptyList()) }
@@ -1243,6 +1348,72 @@ fun ChatScreen(
         items += ChatItem.Divider("新话题 · 上次对话已存入历史")
     }
 
+    /** 执行一轮对话（发送与重新生成共用）：engine.send + 工具卡片/收尾回调 */
+    fun launchTurn(prompt: String, imgB64s: List<String>) {
+        running = true
+        var toolSeq = 0
+        Thread {
+            engine.send(
+                input = prompt,
+                imageBase64s = imgB64s,
+                onToolStart = { name, args ->
+                    main.post {
+                        items += ChatItem.Tool(++toolSeq, name, args.take(60), running = true, ok = true, result = "")
+                    }
+                },
+                onToolCall = { name, args, result ->
+                    main.post {
+                        val idx = items.indexOfLast { it is ChatItem.Tool && it.running }
+                        if (idx >= 0) {
+                            val t = items[idx] as ChatItem.Tool
+                            val ok = !result.startsWith("工具执行失败") && !result.startsWith("工具执行异常")
+                            items[idx] = t.copy(running = false, pending = false, ok = ok, result = result.take(600))
+                            engine.appendTool(name, args, result, ok) // 执行记录入显示流
+                        }
+                    }
+                },
+                onDone = { reply, rounds, tin, tout ->
+                    main.post {
+                        items += ChatItem.Agent(reply)
+                        items += ChatItem.Meta(
+                            rounds = rounds,
+                            maxRounds = engine.config?.maxRounds ?: 15,
+                            tokens = tin + tout,
+                            skills = engine.skills.count { engine.isSkillEnabled(it.name) }
+                        )
+                        engine.endTurn(reply) // 助手回复收尾入流
+                        running = false
+                        stopping = false
+                    }
+                },
+                onFailed = { msg ->
+                    main.post {
+                        if (msg == "已停止生成") {
+                            items += ChatItem.Agent("⏹ 已停止生成")
+                            engine.endTurn("（已停止生成）")
+                        } else {
+                            items += ChatItem.Agent("⚠ 出错了：$msg")
+                            engine.endTurn("⚠ 出错了：$msg")
+                        }
+                        running = false
+                        stopping = false
+                    }
+                }
+            )
+        }.start()
+    }
+
+    /** 重新生成上一轮：撤掉 AI 回复与 Meta（工具卡片保留属历史记录），原 prompt 重发；仅纯文本轮支持 */
+    fun regenerate() {
+        val p = lastTurnPrompt ?: return
+        if (running) return
+        while (items.isNotEmpty() && (items.last() is ChatItem.Meta || items.last() is ChatItem.Agent)) {
+            items.removeAt(items.lastIndex)
+        }
+        engine.popLastAssistant()
+        launchTurn(p, emptyList())
+    }
+
     fun send() {
         val text = input.trim()
         val imgs = pendingImages
@@ -1283,7 +1454,8 @@ fun ChatScreen(
         items += ChatItem.User(displayText, quote, imageFiles, files.map { it.name })
         val userItemIdx = items.lastIndex
         engine.beginTurn(displayText, quote, imageFiles) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
-        var toolSeq = 0
+        // 重新生成只支持纯文本轮：带图轮的 base64 回完已被剥离，重发会缺图
+        lastTurnPrompt = if (imgs.isEmpty()) fullPrompt else null
         Thread {
             // 图片压缩放发送线程：主线程只管 UI；解码失败的那张自动跳过
             val imgB64s = imgs.mapNotNull { imageToBase64(ctxRef, it.uri) }
@@ -1315,46 +1487,7 @@ fun ChatScreen(
                 // 全部图都解不出来（云图占位/格式不支持）：明说，不让用户以为图发出去了
                 main.post { items += ChatItem.Agent("⚠ 附带的图片没能读取（可能是云相册原图未下载到本机），本次只发送了文字。可先在相册里打开该图再重试。") }
             }
-            engine.send(
-                input = fullPrompt,
-                imageBase64s = imgB64s,
-                onToolStart = { name, args ->
-                    main.post {
-                        items += ChatItem.Tool(++toolSeq, name, args.take(60), running = true, ok = true, result = "")
-                    }
-                },
-                onToolCall = { name, args, result ->
-                    main.post {
-                        val idx = items.indexOfLast { it is ChatItem.Tool && it.running }
-                        if (idx >= 0) {
-                            val t = items[idx] as ChatItem.Tool
-                            val ok = !result.startsWith("工具执行失败") && !result.startsWith("工具执行异常")
-                            items[idx] = t.copy(running = false, pending = false, ok = ok, result = result.take(600))
-                            engine.appendTool(name, args, result, ok) // 执行记录入显示流
-                        }
-                    }
-                },
-                onDone = { reply, rounds, tin, tout ->
-                    main.post {
-                        items += ChatItem.Agent(reply)
-                        items += ChatItem.Meta(
-                            rounds = rounds,
-                            maxRounds = engine.config?.maxRounds ?: 15,
-                            tokens = tin + tout,
-                            skills = engine.skills.count { engine.isSkillEnabled(it.name) }
-                        )
-                        engine.endTurn(reply) // 助手回复收尾入流
-                        running = false
-                    }
-                },
-                onFailed = { msg ->
-                    main.post {
-                        items += ChatItem.Agent("⚠ 出错了：$msg")
-                        running = false
-                        engine.endTurn("⚠ 出错了：$msg")
-                    }
-                }
-            )
+            launchTurn(fullPrompt, imgB64s)
         }.start()
     }
 
@@ -1564,14 +1697,32 @@ fun ChatScreen(
                         )
                     }
                     is ChatItem.Meta -> Enter(idx in enterAnimIdx) {
-                        Text(
-                            "轮次 ${m.rounds} · ${m.tokens} tokens",
-                            style = MonoStyle,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // 末条 Meta 才能重新生成（纯文本轮）；生成中不显示
+                        val canRegen = idx == items.lastIndex && lastTurnPrompt != null && !running
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center
-                        )
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "轮次 ${m.rounds} · ${m.tokens} tokens",
+                                style = MonoStyle,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (canRegen) {
+                                Text(
+                                    "  ↻ 重新生成",
+                                    style = MonoStyle,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { regenerate() }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1950,8 +2101,13 @@ fun ChatScreen(
                         animationSpec = tween(200, easing = FastOutSlowInEasing), label = "sendIconFade"
                     )
                     Surface(
-                        onClick = { send() },
-                        enabled = sendActive,
+                        onClick = {
+                            if (running) {
+                                stopping = true
+                                engine.cancelTurn()
+                            } else send()
+                        },
+                        enabled = sendActive || running,
                         interactionSource = sendInteraction,
                         shape = RoundedCornerShape(8.dp),
                         color = sendBg,
@@ -1980,13 +2136,11 @@ fun ChatScreen(
                                 color = sendFg,
                                 modifier = Modifier.graphicsLayer { alpha = 1f - sendIconFade }
                             )
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .graphicsLayer { alpha = sendIconFade },
-                                strokeWidth = 1.6.dp,
+                            Text(
+                                "⏹",
+                                fontSize = 11.sp,
                                 color = sendFg,
-                                trackColor = Color.Transparent
+                                modifier = Modifier.graphicsLayer { alpha = sendIconFade }
                             )
                         }
                     }
@@ -1996,6 +2150,47 @@ fun ChatScreen(
             }
         }
         }
+    }
+
+    // 系统分享接收：文本预填输入框（SKILL.md 内容则询问保存为技能），图片进待发图列表
+    LaunchedEffect(Unit) {
+        MainActivity.ShareInbound.imageUri?.let { uri ->
+            MainActivity.ShareInbound.imageUri = null
+            pendingImages = pendingImages + PendingImage(uri)
+        }
+        MainActivity.ShareInbound.text?.let { t ->
+            MainActivity.ShareInbound.text = null
+            // 疑似技能包：front-matter 开头且含 name: 字段（如从 SkillHub 网页分享来的 SKILL.md）
+            val looksLikeSkill = t.trimStart().startsWith("---") && t.contains(Regex("(?m)^name:\\s*\\S+"))
+            if (looksLikeSkill) skillOffer = t else input = t
+        }
+    }
+
+    if (skillOffer != null) {
+        val body = skillOffer!!
+        val skillName = Regex("(?m)^name:\\s*(.+)$").find(body)?.groupValues?.get(1)?.trim()?.take(40) ?: "新技能"
+        AppDialog(
+            onDismissRequest = { skillOffer = null },
+            title = { Text("保存为技能？") },
+            text = {
+                Text(
+                    "检测到分享内容像是技能包「$skillName」。保存后会出现在 Skill 库中，可随时开关使用；选择「仅粘贴」则原样放入输入框。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (engine.installSkill(skillName, body)) toast("技能「$skillName」已保存")
+                    else toast("保存失败，请重试")
+                    skillOffer = null
+                }) { Text("保存为技能") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    input = body
+                    skillOffer = null
+                }) { Text("仅粘贴") }
+            }
+        )
     }
 
     if (showPicker) {

@@ -1,7 +1,7 @@
 {
-  "version": "0.8.79",
-  "code": 115,
-  "notes": "移除顶栏批量导出入口，仅保留长按消息的「导出为文件」（TXT/MD/PDF/DOCX）。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.79/yansui-ai-0.8.79-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.79/yansui-ai-0.8.79-release.apk"
+  "version": "0.8.80",
+  "code": 116,
+  "notes": "Markdown 增强（代码块语言标签+复制、表格渲染）、停止生成与重新生成、系统分享接收、SkillHub 技能市场入口。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.80/yansui-ai-0.8.80-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.80/yansui-ai-0.8.80-release.apk"
 }

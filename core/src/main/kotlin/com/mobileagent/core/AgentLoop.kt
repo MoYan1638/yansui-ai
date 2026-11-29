@@ -148,7 +148,9 @@ class AgentLoop(
         history: MutableList<JsonElement>,
         imageDataUrl: String? = null,
         /** 多张图的 data URL（优先于单张 imageDataUrl，兼容旧调用点） */
-        imageDataUrls: List<String> = emptyList()
+        imageDataUrls: List<String> = emptyList(),
+        /** 返回 true 表示用户请求停止：每轮开始/每个工具执行前检查，随时中断本轮 */
+        shouldCancel: (() -> Boolean)? = null
     ): String {
         val urls = imageDataUrls.ifEmpty { imageDataUrl?.let { listOf(it) } ?: emptyList() }
         history.add(
@@ -196,6 +198,7 @@ class AgentLoop(
         lastRounds = rounds
 
         while (rounds < config.maxRounds) {
+            if (shouldCancel?.invoke() == true) throw TurnCancelled()
             rounds++
             compressIfNeeded(history)
             val resp = try {
@@ -222,6 +225,7 @@ class AgentLoop(
             // 带工具调用的 assistant 消息必须原样进历史
             history.add(rebuildAssistant(message))
 
+            if (shouldCancel?.invoke() == true) throw TurnCancelled()
             for (call in toolCalls.jsonArray) {
                 val c = call.jsonObject
                 val id = c["id"]?.jsonPrimitive?.contentOrNull ?: ""
@@ -243,7 +247,10 @@ class AgentLoop(
                "你可以让我继续、调整方向，或提高轮数上限。"
     }
 
-    /** 兜底二：参数校验 + 兜底四：工具隔离。任何失败都变成"观察结果"回填，不炸循环 */
+    /** 用户主动停止生成：上层捕获后以友好文案收尾，不算错误 */
+class TurnCancelled : RuntimeException("用户停止了生成")
+
+/** 兜底二：参数校验 + 兜底四：工具隔离。任何失败都变成"观察结果"回填，不炸循环 */
     private fun executeTool(name: String, argsRaw: String): String = try {
         val tool = tools.firstOrNull { it.name == name }
             ?: throw ToolException("未知工具：$name")

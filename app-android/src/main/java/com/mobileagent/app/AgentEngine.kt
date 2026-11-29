@@ -125,6 +125,36 @@ class AgentEngine(
         skills = SkillLoader.loadAll(skillsDir).map { SkillLoader.applyGate(it, root) }
     }
 
+    /** 用户请求停止当前轮：置位 + 中断工作线程（进行中的 HTTP 请求会以异常中止） */
+    @Volatile var cancelRequested = false
+        private set
+    private var turnThread: Thread? = null
+
+    /** UI 调用：停止当前轮生成 */
+    fun cancelTurn() {
+        cancelRequested = true
+        turnThread?.interrupt()
+    }
+
+    /** 移除历史末尾的 assistant 回复（重新生成用）；上下文回到用户提问后 */
+    fun popLastAssistant() {
+        for (i in history.indices.reversed()) {
+            val o = history[i] as? JsonObject ?: continue
+            if (o["role"]?.jsonPrimitive?.contentOrNull == "assistant") {
+                history.removeAt(i); saveHistory(); return
+            }
+        }
+    }
+
+    /** 安装技能包（SKILL.md 全文，如从 SkillHub 分享而来）：写入技能目录并刷新；重名覆盖 */
+    fun installSkill(name: String, body: String): Boolean = runCatching {
+        val dir = skillsDir.resolve(name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_"))
+        java.nio.file.Files.createDirectories(dir)
+        java.nio.file.Files.writeString(dir.resolve("SKILL.md"), body)
+        refreshSkills()
+        true
+    }.getOrDefault(false)
+
     /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI。带图时走多模态，支持一次多张 */
     fun send(
         input: String,
@@ -139,6 +169,8 @@ class AgentEngine(
         val cfg = config
         if (cfg == null) { onFailed("尚未连接模型，点右上角 ⚡ 选一个"); return }
         if (!busy.compareAndSet(false, true)) { onFailed("当前有任务正在执行"); return }
+        cancelRequested = false
+        turnThread = Thread.currentThread()
         try {
             val active = skills.filter { it.name !in disabledSkills } // 关闭的技能不注入
             val commandRunner: ((String) -> String)? =
@@ -163,13 +195,28 @@ class AgentEngine(
             val imageUrls = imageBase64s.ifEmpty { imageBase64?.let { listOf(it) } ?: emptyList() }
                 .filter { it.isNotBlank() }
                 .map { "data:image/jpeg;base64,$it" }
-            val reply = loop.run(input, history, imageDataUrls = imageUrls)
+            val reply = loop.run(input, history, imageDataUrls = imageUrls, shouldCancel = { cancelRequested })
             onDone(reply, loop.lastRounds, loop.lastTokensIn, loop.lastTokensOut)
         } catch (e: Exception) {
-            onFailed(e.message ?: e.javaClass.simpleName)
+            if (cancelRequested) {
+                // 悬空的 tool 结果消息用合成 assistant 兜底，上下文保持完整；对 UI 报友好文案
+                history.add(buildJsonObject {
+                    put("role", JsonPrimitive("assistant"))
+                    put("content", JsonPrimitive("（本轮生成被用户停止）"))
+                })
+                onFailed("已停止生成")
+            } else onFailed(e.message ?: e.javaClass.simpleName)
         } catch (e: Throwable) {
-            // Error 级（NoClassDefFoundError 等）也要拦住：底层缺失绝不能砸掉进程
-            onFailed("${e.javaClass.simpleName}: ${e.message ?: ""}")
+            if (cancelRequested) {
+                history.add(buildJsonObject {
+                    put("role", JsonPrimitive("assistant"))
+                    put("content", JsonPrimitive("（本轮生成被用户停止）"))
+                })
+                onFailed("已停止生成")
+            } else {
+                // Error 级（NoClassDefFoundError 等）也要拦住：底层缺失绝不能砸掉进程
+                onFailed("${e.javaClass.simpleName}: ${e.message ?: ""}")
+            }
         } finally {
             busy.set(false)
             stripImagesFromHistory() // 图片只在当轮有效，回完就把 base64 从上下文剥离（省 token，检查点文件也不膨胀）

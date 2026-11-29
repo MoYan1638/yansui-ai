@@ -1,5 +1,6 @@
 package com.mobileagent.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,8 +19,31 @@ class MainActivity : ComponentActivity() {
 
     private val engine by lazy { AgentEngine(this) }
 
+    /** 系统分享进来的内容暂存区：ChatScreen 首帧/重开会取走并清空 */
+    object ShareInbound {
+        var text: String? = null
+        var imageUri: android.net.Uri? = null
+    }
+
+    private fun consumeShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        when (intent.type?.substringBefore('/')) {
+            "text" -> {
+                val body = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    ?: intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: return
+                ShareInbound.text = body
+            }
+            "image" -> {
+                @Suppress("DEPRECATION")
+                val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM) ?: return
+                ShareInbound.imageUri = uri
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        consumeShare(intent)
         enableEdgeToEdge()
         engine.initialize()
         // 启动即清理历史遗留的下载任务与「下载完成」通知：点通知会重开安装器，
@@ -48,5 +72,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        consumeShare(intent) // singleTask：热启动时分享也从这里进
     }
 }
