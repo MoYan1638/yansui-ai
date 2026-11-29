@@ -1416,6 +1416,12 @@ fun ChatScreen(
 
     fun send() {
         val text = input.trim()
+        // 「复制 Prompt」安装法：整条消息是 SKILL.md 技能包（front-matter 开头 + name: 字段）
+        // 时拦截发送 → 弹「保存为技能」确认；不想装可点「仅粘贴」留在输入框
+        if (text.startsWith("---") && text.contains(Regex("(?m)^name:\\s*\\S+"))) {
+            skillOffer = text
+            return
+        }
         val imgs = pendingImages
         val files = pendingFiles
         val hasImage = imgs.isNotEmpty()

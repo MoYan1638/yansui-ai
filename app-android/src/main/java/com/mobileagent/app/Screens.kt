@@ -1109,6 +1109,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var skills by remember { mutableStateOf(engine.skills) }
     var query by remember { mutableStateOf("") }
     var confirmSkill by remember { mutableStateOf<Skill?>(null) }
+    var showTutor by remember { mutableStateOf(false) } // SkillHub 安装教程弹窗
     var version by remember { mutableIntStateOf(0) } // 开关切换后强制刷新计数
 
     fun effectiveEnabled(skill: Skill) =
@@ -1137,14 +1138,14 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        // 技能市场入口（SkillHub）：内置浏览器浏览第三方技能；网页里「分享」技能全文到言岁AI 即可安装
+        // 技能市场入口（SkillHub）：内置浏览器浏览第三方技能；复制 Prompt / 系统分享两种安装法
         val skCtx = androidx.compose.ui.platform.LocalContext.current
         Surface(
             onClick = { BrowserActivity.start(skCtx, "https://www.skillhub.cn/skills") },
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(
@@ -1154,11 +1155,53 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    "两万多个第三方技能；在浏览器中「分享」技能全文到言岁AI 即一键安装",
+                    "两万多个第三方技能，点进入浏览挑选",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+        // 安装教程入口：让新用户能自己走通「复制 Prompt」安装法
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "📖 怎么把 SkillHub 的技能装进来？",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable { showTutor = true }
+                    .padding(vertical = 4.dp)
+            )
+        }
+        if (showTutor) {
+            AppDialog(
+                onDismissRequest = { showTutor = false },
+                title = { Text("安装第三方技能教程") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "方法一 · 复制 Prompt（推荐）\n在 SkillHub 打开想装的技能详情页 → 点「复制 Prompt」→ 回到言岁AI，粘贴到聊天输入框 → 点发送 → 弹出「保存为技能」确认即可。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "方法二 · 系统分享\n在网页复制技能全文后，用系统「分享」菜单选「言岁AI」，识别到技能包会直接询问保存。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "安装后到 Skill 库列表里打开开关即可使用；重名安装会覆盖旧版本。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showTutor = false }) { Text("知道了") }
+                }
+            )
         }
         // 搜索框
         Surface(

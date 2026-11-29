@@ -1,7 +1,7 @@
 {
-  "version": "0.8.80",
-  "code": 116,
-  "notes": "Markdown 增强（代码块语言标签+复制、表格渲染）、停止生成与重新生成、系统分享接收、SkillHub 技能市场入口。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.80/yansui-ai-0.8.80-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.80/yansui-ai-0.8.80-release.apk"
+  "version": "0.8.81",
+  "code": 117,
+  "notes": "新增「复制 Prompt」安装法：SkillHub 技能页复制 Prompt 粘贴到输入框发送即弹出保存确认；技能页附带安装教程。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.81/yansui-ai-0.8.81-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.81/yansui-ai-0.8.81-release.apk"
 }

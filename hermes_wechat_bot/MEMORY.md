@@ -417,3 +417,12 @@
   - 坑2：ActivityResultContracts.CreateDocument 的 MIME 在构造时固定（remember 不重建），一种格式一个 launcher
   - 坑3：Kotlin 局部函数/变量不允许前向引用（后声明的 fun 不能在前面 lambda 里用）——导出字节大小直接在 runCatching 里 return 出来，别另开 helper
   - 安全写文件用 openOutputStream(uri, "wt")（w=truncate，防旧内容残留）
+
+## 2026-11-30 v0.8.80 四合一：Markdown 增强 / 停止生成 / 分享接收 / SkillHub
+- Markdown 增强：Code 块带 lang（解析 ``` 后缀）+ 一键复制（LocalClipboardManager + ✓ 状态 1.5s 复原）；表格解析（| 表头 + |---| 分隔线判定，竖线行不像表格则落回段落），列宽 weight(1f) 均分
+- 停止生成：AgentEngine @Volatile cancelRequested + turnThread，cancelTurn() 置位+interrupt；AgentLoop.run 加 shouldCancel 回调（每轮开始/每个工具执行前检查，抛 TurnCancelled）；catch 里若 cancelRequested → history 合成 assistant「（本轮生成被用户停止）」兜住悬空 tool 消息（防下次请求 400）+ onFailed("已停止生成")；UI 发送键 running 态改点按=停止
+- 重新生成：lastTurnPrompt 只存纯文本轮（带图轮 base64 已剥离重发会缺图）；撤 items 尾部 Agent+Meta + engine.popLastAssistant() + launchTurn(prompt) 重发；入口在 Meta 行末轮显示「↻ 重新生成」
+  - 坑：send() 的 Thread 里 engine.send 回调块抽成局部 fun launchTurn 必须声明在 send() 之前（Kotlin 局部函数禁止前向引用，又犯）
+- 分享接收：MainActivity launchMode=singleTask + ACTION_SEND intent-filter（text/plain、image/*），consumeShare 在 onCreate 与 onNewIntent 双入口；ShareInbound object 暂存，ChatScreen LaunchedEffect(Unit) 取走清空
+  - 坑：嵌套 object 引用要写全 MainActivity.ShareInbound，光写 ShareInbound Unresolved
+- SkillHub（腾讯系 skills 社区，2.2万技能，真实站点已核实）：不逆向其 API，闭环走系统分享——技能页入口 → 内置浏览器打开 skillhub.cn/skills → 网页复制/分享技能全文到言岁AI → 识别 front-matter（--- 开头 + ^name:）弹「保存为技能/仅粘贴」→ engine.installSkill 写 skillsDir/SKILL.md + refreshSkills
