@@ -1,7 +1,7 @@
 {
-  "version": "0.8.65",
-  "code": 101,
-  "notes": "设置页改为分类导航：主页 5 个分类入口（模型与接口/对话与记忆/数据与备份/系统与权限/更新与自动化），点进去才是该类详情页，返回键回主页，切页横滑过渡。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.65/yansui-ai-0.8.65-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.65/yansui-ai-0.8.65-release.apk"
+  "version": "0.8.66",
+  "code": 102,
+  "notes": "动效质感三连升级：发送键状态连续过渡（生成中转圈、颜色阴影平滑插值）；设置切页推进滑动（详情页右推入、主页左移让位，返回反向）；设置主页卡片依次错峰淡入；卡片补统一按压反馈。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.66/yansui-ai-0.8.66-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.66/yansui-ai-0.8.66-release.apk"
 }

@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
@@ -16,7 +17,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -134,6 +137,28 @@ import kotlinx.serialization.json.jsonPrimitive
 private val AppEasing = CubicBezierEasing(0.22f, 0.8f, 0.3f, 1f)
 
 /** 设置页分类导航元数据：标题 + 副标题（顺序即主页入口顺序） */
+/** 列表错峰入场（M1）：alpha 0→1 + 6dp 轻微上移，按 index 延迟 40ms；只动 opacity/translationY（合成层），回主页时重播一次 */
+@Composable
+private fun StaggerIn(index: Int, content: @Composable () -> Unit) {
+    val alpha = remember { Animatable(0f) }
+    val shift = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        val spec = tween<Float>(260, easing = AppEasing)
+        launch {
+            delay(index * 40L)
+            alpha.animateTo(1f, spec)
+        }
+        launch {
+            delay(index * 40L)
+            shift.animateTo(0f, spec)
+        }
+    }
+    Box(Modifier.graphicsLayer {
+        this.alpha = alpha.value
+        translationY = 6.dp.toPx() * shift.value
+    }) { content() }
+}
+
 private val settingsSections = listOf(
     "模型与接口" to "供应商、API Key、接口地址",
     "对话与记忆" to "新会话、清空记录、人设与记忆",
@@ -1273,6 +1298,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var savedTip by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showGuide by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) } // 关于面板（设置主页应用介绍卡入口）
     var customTick by remember { mutableIntStateOf(0) } // 自定义供应商增删后重建供应商片
     var confirmDelCustom by remember { mutableStateOf<String?>(null) } // 待删除的自定义供应商 baseUrl
 
@@ -1529,17 +1555,67 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         AnimatedContent(
             targetState = currentSection,
             transitionSpec = {
-                (slideInHorizontally { it / 12 } + fadeIn(tween(180))) togetherWith
-                    (slideOutHorizontally { -it / 12 } + fadeOut(tween(150)))
+                if (targetState > initialState) {
+                    // 推进滑动（M9）：详情页从右推入，主页同步左移让位——方向感=进入更深层级
+                    (slideInHorizontally(tween(300, easing = AppEasing)) { it } + fadeIn(tween(220, easing = AppEasing))) togetherWith
+                        (slideOutHorizontally(tween(300, easing = AppEasing)) { -it / 4 } + fadeOut(tween(280, easing = AppEasing)))
+                } else {
+                    // 返回：主页从左侧回位，详情页向右滑出（反向播放同参数）
+                    (slideInHorizontally(tween(300, easing = AppEasing)) { -it / 4 } + fadeIn(tween(220, easing = AppEasing))) togetherWith
+                        (slideOutHorizontally(tween(300, easing = AppEasing)) { it } + fadeOut(tween(200, easing = AppEasing)))
+                }
             },
             label = "settingsSection"
         ) { section ->
         LazyColumn(contentPadding = PaddingValues(bottom = 20.dp + bottomInset)) {
             if (section < 0) {
+                // 主页：顶部应用介绍卡（弱化样式，不抢分类焦点）
+                item {
+                    StaggerIn(index = 0) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressScale(onClick = { showAbout = true })
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(R.mipmap.ic_launcher),
+                                contentDescription = "言岁AI 图标",
+                                modifier = Modifier.size(34.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "言岁AI",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    "你的随身 AI 助手 · v$currentVer",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
                 // 主页：分类入口卡片
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         settingsSections.forEachIndexed { idx, (title, sub) ->
+                            StaggerIn(index = idx + 1) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surface,
@@ -1547,7 +1623,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 shadowElevation = 2.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { currentSection = idx }
+                                    .pressScale(onClick = { currentSection = idx })
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
@@ -1561,6 +1637,7 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                     Spacer(Modifier.width(8.dp))
                                     Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                            }
                             }
                         }
                     }
@@ -2366,6 +2443,40 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     // API 开通教程（与引导页「先建一个」共用同一份指引）
     if (showGuide) {
         ApiGuideDialog(onDismiss = { showGuide = false })
+    }
+
+    // 关于面板：设置主页应用介绍卡入口
+    if (showAbout) {
+        AppDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("关于言岁AI") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "把大模型装进口袋。支持多供应商 API、多模态看图、技能扩展与本地备份，手机零负担。",
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 19.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "版本 v$currentVer",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        "开源地址：github.com/MoYan1638/yansui-ai",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable {
+                            openUrl(ctx, "https://github.com/MoYan1638/yansui-ai")
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) { Text("知道了") }
+            }
+        )
     }
 
     // 应用更新弹窗：版本说明 + 下载进度 + 安装入口

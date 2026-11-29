@@ -13,6 +13,7 @@ import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -1260,21 +1261,37 @@ fun ChatScreen(
                             }
                         }
                     )
-                    // 发送键：按下时缩放反馈
+                    // 发送键：操作态→生成中→完成的连续状态过渡（M10）
                     val sendInteraction = remember { MutableInteractionSource() }
                     val sendPressed by sendInteraction.collectIsPressedAsState()
                     val sendScale by animateFloatAsState(if (sendPressed) 0.88f else 1f, label = "sendScale")
+                    val sendActive = !running && (input.isNotBlank() || pendingImages.isNotEmpty())
+                    val sendBg by animateColorAsState(
+                        targetValue = if (sendActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendBg"
+                    )
+                    val sendFg by animateColorAsState(
+                        targetValue = if (sendActive) Color(0xFF101215) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendFg"
+                    )
+                    val sendGlow by animateFloatAsState(
+                        targetValue = if (sendActive) 9f else 0f,
+                        animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendGlow"
+                    )
+                    val sendIconFade by animateFloatAsState(
+                        targetValue = if (running) 1f else 0f,
+                        animationSpec = tween(200, easing = FastOutSlowInEasing), label = "sendIconFade"
+                    )
                     Surface(
                         onClick = { send() },
-                        enabled = !running && (input.isNotBlank() || pendingImages.isNotEmpty()),
+                        enabled = sendActive,
                         interactionSource = sendInteraction,
                         shape = RoundedCornerShape(9.dp),
-                        color = if (running || (input.isBlank() && pendingImages.isEmpty())) MaterialTheme.colorScheme.surfaceVariant
-                        else MaterialTheme.colorScheme.primary,
+                        color = sendBg,
                         modifier = Modifier
                             .padding(4.dp)
                             .shadow(
-                                elevation = if (running || (input.isBlank() && pendingImages.isEmpty())) 0.dp else 9.dp,
+                                elevation = sendGlow.dp,
                                 shape = RoundedCornerShape(9.dp),
                                 clip = false,
                                 ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
@@ -1285,14 +1302,26 @@ fun ChatScreen(
                                 scaleY = sendScale
                             }
                     ) {
-                        Text(
-                            "↑",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (running || (input.isBlank() && pendingImages.isEmpty())) MaterialTheme.colorScheme.onSurfaceVariant
-                            else Color(0xFF101215),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                        )
+                        Box(
+                            modifier = Modifier.size(width = 30.dp, height = 26.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "↑",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = sendFg,
+                                modifier = Modifier.graphicsLayer { alpha = 1f - sendIconFade }
+                            )
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .graphicsLayer { alpha = sendIconFade },
+                                strokeWidth = 1.6.dp,
+                                color = sendFg,
+                                trackColor = Color.Transparent
+                            )
+                        }
                     }
                     }
                 }
