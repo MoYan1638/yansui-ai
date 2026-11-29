@@ -3,7 +3,7 @@
 ## 2026-11-30 品牌语与落地页（保持公开/方案 A）
 - **品牌语定稿：「言赴岁安 · 让AI常伴」**——此前定稿写在 Splash.kt，用户提醒"你忘了之前定的吗"才想起来；已统一到设置介绍卡 + 关于面板（v0.8.70）。**规则：App 文案改前先查 Splash.kt 和 MEMORY 里的品牌资产，别再自创标语**
 - **开源决策：方案 A（保持公开但低调）**——不放源码入口、不宣传 GitHub；落地页撤掉导航 GH 链接和"查看全部版本"按钮，只留下载按钮（JS 从 GitHub API 自动取最新 Release APK 直链走 gh-proxy，发新版不用改落地页）。仓库转私有会导致 gh-proxy/update.json/Release 下载全失效，不可行
-- 落地页：`mobile-agent/landing/`（index.html + icon.png，零依赖纯 CSS），深色+电光青+玻璃卡片，与 App 视觉一致；PC 端字号按用户反馈收紧（h1 clamp(32,4.2vw,40)）
+- 落地页：`mobile-agent/landing/`（index.html + icon.png，零依赖纯 CSS），深色+电光青+玻璃卡片；PC 端密度收过两档（用户嫌大）；特性区只讲 3 条：无账号接自己的 Key、多模态识图、Key 加密本地优先——**规则：对外文案不提"液态玻璃界面"卖点（用户明确删卡），也不宣传 GitHub（方案 A）**
 - 部署计划：Cloudflare Pages 绑 yansui.moyan06.icu（免费免备案），等用户确认 DNS 托管位置；App 内更新地址暂仍指 GitHub，未迁自有域名
 
 ## 2026-11-30 v0.8.68 全量启动闪退：painterResource 不支持 AdaptiveIcon（重大事故复盘）
