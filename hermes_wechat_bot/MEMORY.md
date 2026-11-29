@@ -221,6 +221,15 @@
 - 坑：本依赖组合（compose-bom 2026.09.00，只显式依赖 ui/material3、未单列 animation）下 `import androidx.compose.animation.animateDpAsState` 报 Unresolved reference；改用项目已验证可用的 `animateFloatAsState` + Dp*Float 规避，别再试 animateDpAsState
 - 规则：**凡是和 imePadding 叠加的 inset，别用 boolean 瞬时值，要做成同节奏动画**——一个平滑一个跳变必然产生弹跳
 
+## 2026-11-29 动效升级：弹窗动画 + 按压反馈（v0.8.63）
+- 用户诉求："组件UI加动效，不然太死板"，但又一直强调简约。做法是盘点现有动画（导航切换/页面滑动/消息入场/光标闪烁/图片预览展开都已有）后，只补真正生硬的两处，不做大面积装饰动画
+- AppDialog（Dialogs.kt，全项目十几处共用）加入场 fadeIn+scaleIn(0.94→1, 220ms) 和退场 fadeOut+scaleOut(0.96, 160ms)。退场靠内部 closing 状态：点遮罩/返回键 → requestClose 置 visible=false 播动画 → delay(170) 后调 onDismissRequest；确认/取消按钮由调用方直接改状态关闭，不走退场
+- 通用按压缩放 `Modifier.pressScale(onClick, scale=0.975f)` 放 Dialogs.kt（同 package 直接用）：interactionSource.collectIsPressedAsState 驱动 animateFloatAsState(tween120)，graphicsLayer 缩放 + clickable(indication=null)。只用于裸 `.clickable` 的行（ModelPicker 的 ModelRow / 自定义供应商行 / 新增入口），Material 的 Button/TextButton/Switch 自带涟漪不动
+- 不做 LazyColumn 逐项错峰淡入：滚动会反复触发、闪烁，和简约冲突
+- 坑1：`pressScale { ... }` 尾随 lambda 会匹配到第二个参数 scale:Float → 编译报 "Float was expected"；必须写 `pressScale(onClick = { ... })` 命名参数
+- 坑2：本依赖组合下 `import androidx.compose.animation.animateDpAsState` Unresolved；但 scaleIn/scaleOut/fadeIn/fadeOut/AnimatedVisibility 都能用（在 androidx.compose.animation 根包）
+- 规则：**动效只补"硬切换"的交互点，且一处改全局受益的组件最优先（如共用弹窗）**；Material 自带反馈的组件别重复加；别为"动效"而大面积铺装饰动画
+
 ## 2026-11-29 移除底部「已启用」技能提示条（v0.8.61）
 - 用户：底部常驻的「已启用 love-companion」提示条不要了
 - 删除 ChatScreen 里独立玻璃气泡整块（backdrop/glass 分支 + 圆点 + MonoStyle 文本）、专用的 activeSkillNames() 函数、相关注释；spacedBy 保持 3dp（只剩图片胶囊和输入框之间）
