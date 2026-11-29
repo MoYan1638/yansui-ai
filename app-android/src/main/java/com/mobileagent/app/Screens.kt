@@ -1448,8 +1448,6 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     // 主动任务
     var tasks by remember { mutableStateOf(CronStore.all(ctx)) }
     var showAddTask by remember { mutableStateOf(false) }
-    var annTick by remember { mutableStateOf(0) } // 纪念日增删后刷新列表
-    var showAddAnn by remember { mutableStateOf(false) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     // resumeTick 变化时重读权限状态（从系统设置返回自动刷新）
     val notifGranted = remember(resumeTick) {
@@ -2092,67 +2090,6 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 }
                 }
 
-                SectionLabel("纪念日提醒", "每天上午 9 点检查一次，临近或当天发通知提醒（纯本地计算，不消耗模型调用）。")
-                SettingsCard {
-                val anns = remember(annTick) { AnniversaryStore.all(ctx) }
-                if (anns.isEmpty()) {
-                    Text(
-                        "生日、在一起的日子、重要约定…到点前提醒你准备",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                anns.forEach { a ->
-                    val days = AnniversaryCalc.daysUntil(a)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(a.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                                Text(
-                                    if (a.yearly) "每年 ${a.date}" else a.date,
-                                    style = MonoStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                when {
-                                    days == 0 -> "就是今天"
-                                    days in 1..a.remindDays -> "还有 $days 天"
-                                    else -> "${a.remindDays} 天前提醒"
-                                },
-                                style = MonoStyle,
-                                color = if (days in 0..a.remindDays) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clickable {
-                                        AnniversaryStore.remove(ctx, a.id)
-                                        annTick++
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("✕", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-                OutlinedButton(
-                    onClick = { showAddAnn = true },
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.padding(top = 6.dp)
-                ) { Text("＋ 添加纪念日") }
-                }
-
                 SectionLabel("每周回顾", "开启后每周日晚自动汇总本周对话，生成一段回顾通知你，并自动保存存档。需要电池白名单配合。")
                 SettingsCard {
                 var recapOn by remember { mutableStateOf(WeeklyRecapStore.enabled(ctx)) }
@@ -2330,70 +2267,6 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 ) { Text("添加") }
             },
             dismissButton = { TextButton(onClick = { showAddTask = false }) { Text("取消") } }
-        )
-    }
-
-    // 添加纪念日对话框
-    if (showAddAnn) {
-        var annName by remember { mutableStateOf("") }
-        var annDate by remember { mutableStateOf("") }
-        var annYearly by remember { mutableStateOf(true) }
-        var annRemind by remember { mutableStateOf("3") }
-        var annError by remember { mutableStateOf<String?>(null) }
-        fun validDate(s: String): Boolean =
-            Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(s) || Regex("^\\d{2}-\\d{2}$").matches(s)
-        AppDialog(
-            onDismissRequest = { showAddAnn = false },
-            title = { Text("添加纪念日") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = annName, onValueChange = { annName = it },
-                        label = { Text("名称（如：小言的生日）") },
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
-                    )
-                    OutlinedTextField(
-                        value = annDate, onValueChange = { annDate = it },
-                        label = { Text("日期（每年：09-05；单次：2027-01-20）") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("每年重复", style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.width(12.dp))
-                        Switch(checked = annYearly, onCheckedChange = { annYearly = it })
-                    }
-                    OutlinedTextField(
-                        value = annRemind, onValueChange = { annRemind = it },
-                        label = { Text("提前几天提醒（默认 3 天）") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
-                    )
-                    annError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        when {
-                            annName.isBlank() -> annError = "名称不能为空"
-                            !validDate(annDate.trim()) -> annError = "日期格式不对，例：09-05 或 2027-01-20"
-                            else -> {
-                                AnniversaryStore.add(
-                                    ctx, annName, annDate, annYearly,
-                                    annRemind.trim().toIntOrNull() ?: 3
-                                )
-                                AnniversaryScheduler.scheduleNext(ctx)
-                                annTick++
-                                showAddAnn = false
-                            }
-                        }
-                    }
-                ) { Text("添加") }
-            },
-            dismissButton = { TextButton(onClick = { showAddAnn = false }) { Text("取消") } }
         )
     }
 

@@ -23,7 +23,6 @@ class MainActivity : ComponentActivity() {
         AppUpdater.clearFinishedTasks(this, AppUpdater.currentVersion(this))
         AppUpdater.clearStaleApk(this)
         CronScheduler.scheduleAll(this) // 重启/重排主动任务（Octop restart-safe 思想的手机端实现）
-        AnniversaryScheduler.scheduleNext(this) // 纪念日每日检查
         WeeklyRecapScheduler.scheduleNext(this) // 每周回顾（开关关闭时内部直接跳过）
         setContent {
             MobileAgentTheme {
