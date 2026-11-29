@@ -225,6 +225,7 @@
 - 潜在修法：ShizukuGate.run 里若 workdir 位于 /data/user/ 或 /data/data/，fallback 到 /data/local/tmp 或传 null；文件读写走专门的 file 工具
 - 关键限制：**即便修好工作目录，Android 无 Node/npm，npx 类桌面 CLI 命令在手机上仍跑不通**。用户真实目标若是装 openclaw-weixin-cli，正解是电脑终端执行那条 npx，与 App 无关。已向用户给出两条路径待选，暂未改代码
 - 规则：**遇到 run_command 报错先看 workdir 和 Shizuku 身份**；error=13 + app 私有目录 = 权限问题不是环境问题。别顺着模型自己给的「环境无法执行命令」结论直接去改网络配置
+- 关键澄清：`@tencent-weixin/openclaw-weixin-cli` 是 **OpenClaw**（跑在电脑/服务器上的独立 AI 网关）的微信通道插件，正确用法是在 OpenClaw 所在设备终端执行、再用手机微信扫码授权。言岁AI 不是 OpenClaw、没有 Gateway 也没有 Node，这套命令跟它无关、装不上。模型是网上搜到命令照抄执行才闹乌龙。用户"想连接微信"若指让言岁AI 本身在微信聊天，属另一个工程（个人号接入有封号风险），别误当成装个插件就行
 
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
