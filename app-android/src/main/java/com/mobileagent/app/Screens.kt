@@ -2514,7 +2514,13 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "言赴岁安 · 让AI常伴。把大模型装进口袋：多供应商 API、多模态看图、技能扩展与本地备份，手机零负担。",
+                        "言赴岁安 · 让AI常伴",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        "把大模型装进口袋：多供应商 API、多模态看图、技能扩展与本地备份，手机零负担。",
                         style = MaterialTheme.typography.bodySmall,
                         lineHeight = 19.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

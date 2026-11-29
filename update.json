@@ -1,7 +1,7 @@
 {
-  "version": "0.8.71",
-  "code": 107,
-  "notes": "关于面板 GitHub 地址替换为官网 yansui.moyan06.icu。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.71/yansui-ai-0.8.71-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.71/yansui-ai-0.8.71-release.apk"
+  "version": "0.8.72",
+  "code": 108,
+  "notes": "关于面板排版优化：品牌语与功能介绍分行显示。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.72/yansui-ai-0.8.72-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.72/yansui-ai-0.8.72-release.apk"
 }
