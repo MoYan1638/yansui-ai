@@ -43,6 +43,13 @@
     justify-content: center; align-items: center;
     text-align: center; padding: 48px 24px;
   }
+  .hero .logo {
+    width: 72px; height: 72px; border-radius: 18px;
+    box-shadow: 0 16px 44px rgba(53,180,192,.28), 0 0 0 1px rgba(255,255,255,.08) inset;
+    animation: float 5s ease-in-out infinite;
+    margin-bottom: 26px;
+  }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
   .badge {
     display: inline-flex; align-items: center; gap: 9px;
     padding: 9px 22px; border-radius: 24px;
@@ -137,6 +144,7 @@
 <div class="aura"></div>
 
 <header class="hero">
+  <img class="logo" src="icon.png" alt="言岁AI 应用图标">
   <span class="badge"><span class="dot"></span>Android · 无账号 · 即装即用</span>
   <h1>言岁AI</h1>
   <div class="slogan"><b>言赴岁安</b> · 让AI常伴</div>
