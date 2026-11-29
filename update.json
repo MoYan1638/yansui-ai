@@ -1,7 +1,7 @@
 {
-  "version": "0.8.52",
-  "code": 88,
-  "notes": "模型预设扩充到 20 个：新增 DeepSeek-V4 Flash、GLM-5.1 / 4.7、通义千问 Flash、MiniMax-M3 等纯文本型号，以及 DeepSeek 看图、GLM-4.6V Flash、通义 VL Flash、Kimi K2.7、Qwen3-VL 等视觉型号，全部沿用各家已有 Key 无需重填。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.52/yansui-ai-0.8.52-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.52/yansui-ai-0.8.52-release.apk"
+  "version": "0.8.53",
+  "code": 89,
+  "notes": "模型选择列表按供应商分组：DeepSeek / Kimi / 智谱 GLM / 通义千问 / MiniMax / 硅基流动各自聚在一起，并加厂商小标题；换同家模型不用重填 Key。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.53/yansui-ai-0.8.53-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.53/yansui-ai-0.8.53-release.apk"
 }

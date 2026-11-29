@@ -76,8 +76,21 @@ fun providerKeyOf(baseUrl: String): String {
     }
 }
 
+/** 供应商展示名，用于选择列表分组小标题 */
+fun providerLabel(provider: String): String = when (provider) {
+    "deepseek" -> "DeepSeek"
+    "moonshot" -> "Kimi"
+    "zhipu" -> "智谱 GLM"
+    "qwen" -> "通义千问"
+    "minimax" -> "MiniMax"
+    "siliconflow" -> "硅基流动"
+    else -> provider
+}
+
 object ModelPresets {
+    // 按供应商分组排列：同一家换模型不用重填 Key，聚在一起更好找
     val all = listOf(
+        // DeepSeek
         ModelPreset(
             provider = "deepseek", name = "DeepSeek-V3.2",
             baseUrl = "https://api.deepseek.com/v1", model = "deepseek-chat",
@@ -91,58 +104,35 @@ object ModelPresets {
             badges = listOf("推理")
         ),
         ModelPreset(
+            provider = "deepseek", name = "DeepSeek-V4 Flash",
+            baseUrl = "https://api.deepseek.com/v1", model = "deepseek-v4-flash",
+            desc = "新一代旗舰，比 V3 更快更便宜", window = "128K",
+            badges = listOf("新", "低价")
+        ),
+        ModelPreset(
+            provider = "deepseek", name = "DeepSeek 看图",
+            baseUrl = "https://api.deepseek.com/v1", model = "deepseek-v4-flash-vision-exp",
+            desc = "DeepSeek 视觉版，截图文档都能读", window = "128K",
+            badges = listOf("新", "看图"), vision = true
+        ),
+        // Kimi
+        ModelPreset(
             provider = "moonshot", name = "Kimi K2",
             baseUrl = "https://api.moonshot.cn/v1", model = "kimi-k2-0905-preview",
             desc = "长文与代码，原生多模态可看图", window = "256K",
             badges = listOf("长上下文", "看图"), vision = true
         ),
         ModelPreset(
+            provider = "moonshot", name = "Kimi K2.7 看图",
+            baseUrl = "https://api.moonshot.cn/v1", model = "kimi-k2.7-code",
+            desc = "看图写代码都强，长上下文", window = "256K",
+            badges = listOf("看图", "长上下文"), vision = true
+        ),
+        // 智谱 GLM
+        ModelPreset(
             provider = "zhipu", name = "GLM-4.6",
             baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6",
             desc = "中文理解强，工具调用稳定", window = "128K"
-        ),
-        ModelPreset(
-            provider = "qwen", name = "通义千问 Plus",
-            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen-plus",
-            desc = "阿里云节点，国内延迟低", window = "128K"
-        ),
-        ModelPreset(
-            provider = "minimax", name = "MiniMax M2",
-            baseUrl = "https://api.minimaxi.com/v1", model = "MiniMax-M2",
-            desc = "多模态与语音见长", window = "200K",
-            badges = listOf("看图"), vision = true
-        ),
-        ModelPreset(
-            provider = "siliconflow", name = "硅基流动",
-            baseUrl = "https://api.siliconflow.cn/v1", model = "deepseek-ai/DeepSeek-V3",
-            desc = "聚合平台，一个 Key 调用上百款模型；模型名可在设置页自由改", window = "64K",
-            badges = listOf("聚合")
-        ),
-        // 视觉模型：复用各自厂商已有的 Key，不用重新申请
-        ModelPreset(
-            provider = "zhipu", name = "GLM-4.6V 看图",
-            baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6v",
-            desc = "智谱视觉版，截图 / 文档 / 图表都能读", window = "128K",
-            badges = listOf("看图"), vision = true
-        ),
-        ModelPreset(
-            provider = "qwen", name = "通义 VL 看图",
-            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen-vl-max",
-            desc = "阿里视觉版，图片理解稳定", window = "32K",
-            badges = listOf("看图"), vision = true
-        ),
-        ModelPreset(
-            provider = "siliconflow", name = "硅基流动 · VL",
-            baseUrl = "https://api.siliconflow.cn/v1", model = "Qwen/Qwen2.5-VL-72B-Instruct",
-            desc = "聚合平台视觉模型，一个 Key 直接看图", window = "32K",
-            badges = listOf("聚合", "看图"), vision = true
-        ),
-        // ——— 新增：各家当前主力 / 高性价比型号，沿用同厂商已存的 Key ———
-        ModelPreset(
-            provider = "deepseek", name = "DeepSeek-V4 Flash",
-            baseUrl = "https://api.deepseek.com/v1", model = "deepseek-v4-flash",
-            desc = "新一代旗舰，比 V3 更快更便宜", window = "128K",
-            badges = listOf("新", "低价")
         ),
         ModelPreset(
             provider = "zhipu", name = "GLM-5.1",
@@ -157,22 +147,10 @@ object ModelPresets {
             badges = listOf("低价")
         ),
         ModelPreset(
-            provider = "qwen", name = "通义千问 Flash",
-            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen3.8-flash",
-            desc = "响应快、延迟低，适合闲聊", window = "256K",
-            badges = listOf("快", "低价")
-        ),
-        ModelPreset(
-            provider = "minimax", name = "MiniMax-M3",
-            baseUrl = "https://api.minimaxi.com/v1", model = "MiniMax-M3",
-            desc = "百万字超长上下文，读长文档", window = "1M",
-            badges = listOf("长上下文")
-        ),
-        ModelPreset(
-            provider = "deepseek", name = "DeepSeek 看图",
-            baseUrl = "https://api.deepseek.com/v1", model = "deepseek-v4-flash-vision-exp",
-            desc = "DeepSeek 视觉版，截图文档都能读", window = "128K",
-            badges = listOf("新", "看图"), vision = true
+            provider = "zhipu", name = "GLM-4.6V 看图",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6v",
+            desc = "智谱视觉版，截图 / 文档 / 图表都能读", window = "128K",
+            badges = listOf("看图"), vision = true
         ),
         ModelPreset(
             provider = "zhipu", name = "GLM-4.6V Flash 看图",
@@ -180,17 +158,55 @@ object ModelPresets {
             desc = "智谱视觉版，永久免费", window = "128K",
             badges = listOf("免费", "看图"), vision = true
         ),
+        // 通义千问
+        ModelPreset(
+            provider = "qwen", name = "通义千问 Plus",
+            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen-plus",
+            desc = "阿里云节点，国内延迟低", window = "128K"
+        ),
+        ModelPreset(
+            provider = "qwen", name = "通义千问 Flash",
+            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen3.8-flash",
+            desc = "响应快、延迟低，适合闲聊", window = "256K",
+            badges = listOf("快", "低价")
+        ),
+        ModelPreset(
+            provider = "qwen", name = "通义 VL 看图",
+            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen-vl-max",
+            desc = "阿里视觉版，图片理解稳定", window = "32K",
+            badges = listOf("看图"), vision = true
+        ),
         ModelPreset(
             provider = "qwen", name = "通义 VL Flash 看图",
             baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen3-vl-flash",
             desc = "阿里新一代视觉，快且稳", window = "256K",
             badges = listOf("新", "看图"), vision = true
         ),
+        // MiniMax
         ModelPreset(
-            provider = "moonshot", name = "Kimi K2.7 看图",
-            baseUrl = "https://api.moonshot.cn/v1", model = "kimi-k2.7-code",
-            desc = "看图写代码都强，长上下文", window = "256K",
-            badges = listOf("看图", "长上下文"), vision = true
+            provider = "minimax", name = "MiniMax-M3",
+            baseUrl = "https://api.minimaxi.com/v1", model = "MiniMax-M3",
+            desc = "百万字超长上下文，读长文档", window = "1M",
+            badges = listOf("长上下文")
+        ),
+        ModelPreset(
+            provider = "minimax", name = "MiniMax M2",
+            baseUrl = "https://api.minimaxi.com/v1", model = "MiniMax-M2",
+            desc = "多模态与语音见长", window = "200K",
+            badges = listOf("看图"), vision = true
+        ),
+        // 硅基流动
+        ModelPreset(
+            provider = "siliconflow", name = "硅基流动",
+            baseUrl = "https://api.siliconflow.cn/v1", model = "deepseek-ai/DeepSeek-V3",
+            desc = "聚合平台，一个 Key 调用上百款模型；模型名可在设置页自由改", window = "64K",
+            badges = listOf("聚合")
+        ),
+        ModelPreset(
+            provider = "siliconflow", name = "硅基流动 · VL",
+            baseUrl = "https://api.siliconflow.cn/v1", model = "Qwen/Qwen2.5-VL-72B-Instruct",
+            desc = "聚合平台视觉模型，一个 Key 直接看图", window = "32K",
+            badges = listOf("聚合", "看图"), vision = true
         ),
         ModelPreset(
             provider = "siliconflow", name = "硅基流动 · Qwen3-VL",
@@ -288,7 +304,18 @@ fun ModelPickerSheet(
             }
             Spacer(Modifier.height(8.dp))
 
-            shown.forEach { p ->
+            // 按供应商分组，组间加小标题（分段后同厂商的行仍相邻，不跨段插入）
+            shown.forEachIndexed { index, p ->
+                val newGroup = index == 0 || shown[index - 1].provider != p.provider
+                if (newGroup) {
+                    Text(
+                        providerLabel(p.provider),
+                        style = MonoStyle,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = if (index == 0) 4.dp else 12.dp)
+                    )
+                }
                 ModelRow(
                     preset = p,
                     selected = p.model == currentModel,
