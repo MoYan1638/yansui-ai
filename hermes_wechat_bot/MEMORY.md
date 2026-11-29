@@ -1,5 +1,11 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-29 多模态/视觉模型筛选（v0.8.51）
+- 用户提的好设计：模型选择弹层加「纯文本 / 多模态」分段切换，比在长列表里找标记清楚得多
+- 视觉模型预设复用各家已有 Key（provider 相同即可），不用用户重新申请：GLM-4.6V(zhipu)、qwen-vl-max(qwen)、Qwen2.5-VL(siliconflow)
+- 坑：MultiEdit 改 import 块时 old_string 末尾若不带换行，新 import 会和下一行粘成 `widthimport` 这种编译错误——改 import 务必整块带换行替换
+
+
 ## 2026-11-29 弹窗统一样式（v0.8.49）
 - Material3 默认 AlertDialog 观感差（大白方块+裸文字按钮），且无 border 参数难定制
 - 方案：自绘 Dialog + Surface（24dp 圆角+描边+阴影），用 CompositionLocalProvider 给 title/text 槽补回 headline/body 样式
