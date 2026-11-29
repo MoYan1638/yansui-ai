@@ -1,5 +1,24 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-30 底部导航轻点"设置"返回详情页主页（状态上提 + 轻点/拖拽区分）
+- 用户需求：详情页只能点左上角返回；要"轻点底部已选中的设置也能返回"；**长按滑动和点击切换页面不碰详情页**（留在之前的页面）
+- 实现（Screens.kt）：
+  - **状态上提**：`settingsSection`（rememberSaveable）从 SettingsScreen 提到 AppScaffold，SettingsScreen 改收 `section: Int` + `onSectionChange: (Int)->Unit` 参数，内部 `val currentSection = section` 只读，写入点全换 `onSectionChange(...)`。底部导航才摸得到详情页状态
+  - **轻点/拖拽区分**（LiquidNavBar pointerInput）：drag 循环里累计 `moved += abs(x - lastX)`，松手时 `moved <= viewConfiguration.touchSlop` 算轻点——轻点已选中 Tab 调 `onTabTap(idx)`（AppScaffold 里只对 idx==2 && settingsSection>=0 回主页），轻点其他 Tab 照常 animateScrollToPage；拖拽路径完全不变。**onTabTap 参数带默认值 `{}` 逐层透传**：GlassNavBar → LiquidNavBar / GlassNavBarFallback（fallback 里原来 `if (!selected)` else 分支补 onTabTap）
+  - 滑动切页、页面横滑不触发 onTabTap → 详情页保留，符合预期
+- **坑（复犯）：MultiEdit 是原子的，一条 old_string 不匹配整个调用全部不生效**——这次签名修改失败后没重查，导致后续编辑引用了不存在的参数，编译报 6 个错（含类型推理把 lambda 参数推成 String 的连锁报错）。**教训：MultiEdit 返回 Error 时逐条确认哪些没应用，别假设部分成功**
+- 版本：v0.8.67 / code 103
+
+## 2026-11-30 弹窗锚点弹出动画 + Dialog 窗口错位根因（二次修正）
+- 用户截图：API 教程弹窗"弹出动画在右下角卡一下再上来"。**先误判**为内容超高所致（只加了 LazyColumn 高度封顶）；用户再报**矮弹窗（问号帮助弹窗）也错位右下** → 真正根因：**Compose Dialog 窗口是 wrap-content 随内容自适应，内容入场/超高时窗口定位漂移**，矮高都会中招。高度封顶只治超高那一半
+- **确定性修复：DialogProperties(usePlatformDefaultWidth=false) 让窗口恒定全屏**，弹窗卡片自己在 `Box(fillMaxSize, contentAlignment=Center)` 里居中（外层 horizontal 20dp 控宽）——窗口不动就无从漂移，矮高通吃；Surface 上加 no-op clickable 吃掉弹窗内点击防穿透、Box 的 clickable { requestClose() } 实现点空白关闭（全屏窗口没有"窗口外"，onDismissRequest 只剩返回键路径）
+- 坑：改 Dialog 内容嵌套层级（去掉 AnimatedVisibility/加 Box）时**闭合大括号数量要同步重数**，少一个 `}` 直接 Syntax error
+- 锚点弹出动画（用户需求"从哪里点的从哪弹出来，由小变大由隐渐显"）：
+  - **全局触点记录**：`LastTapScreen.positionPx`（Dialogs.kt object）+ MainActivity 根 Box `pointerInput { awaitEachGesture { awaitFirstDown(requireUnconsumed=false) } }`——父层 Initial pass 先收到 down，任何子级点击都会先被记录；Dialog 是独立 window 收不到主 window 触摸，弹窗内点击不更新（预期）
+  - **AppDialog 动画**（去掉 AnimatedVisibility/scaleIn）：单 `Animatable progress` 驱动 graphicsLayer——scale 0.7→1、alpha 0→1（tween 240 FastOutSlowInEasing），`transformOrigin` 由触点算：ox=(tapX-(screenW-w)/2)/w 归一化后 **coerceIn(0,1)**（截到弹窗范围内，方向感不变且不会把弹窗推出屏外）；退场反向 160ms 播完再 onDismissRequest
+  - 全屏窗口方案下弹窗恒居中，(screenW-w)/2 就是水平 padding，归一化公式仍成立
+- 规则：**AppDialog 是全 App 唯一弹窗通道，改动画/布局只动它一处**，所有页面自动生效
+
 ## 2026-11-30 设置页 M9 推进滑动 + M1 错峰入场 + 卡片按压反馈
 - 用户挂载 ui-design-system skill 要求审查优化 + 做 M9/M1。审查结论：圆角(16dp 统一)/阴影(2dp 克制)/色彩对比 v0.8.64 已合规不动；缺口是按压反馈、入场动效、方向性转场——三项全用现有公共设施实现，零新依赖
 - M9 推进滑动（Screens.kt 设置切页 AnimatedContent transitionSpec）：**按 targetState > initialState 分方向**——推进时详情页从全宽右侧推入、主页 slideOut 到 -it/4 让位；返回时主页从 -it/4 回位、详情页滑出到全宽右侧。300ms AppEasing，两页同曲线
