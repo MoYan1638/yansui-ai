@@ -1,5 +1,11 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-29 弹窗统一样式（v0.8.49）
+- Material3 默认 AlertDialog 观感差（大白方块+裸文字按钮），且无 border 参数难定制
+- 方案：自绘 Dialog + Surface（24dp 圆角+描边+阴影），用 CompositionLocalProvider 给 title/text 槽补回 headline/body 样式
+- 参数签名与 M3 AlertDialog 对齐后，全项目 sed 一行替换 19 处调用点零风险迁移
+
+
 ## 2026-11-29 四件套落地：纪念日/每周回顾/多模态/UI简约化（v0.8.45）
 - 多模态消息的 content 是数组（[{type:text},{type:image_url}]），任何按字符串处理 content 的地方都要用 `(obj["content"] as? JsonPrimitive)` 安全转型——compressIfNeeded 里 jsonPrimitive 直接取数组会直接抛异常崩循环（chatPairs 早有处理，压缩这处漏了）
 - 图片 base64 绝不能常驻上下文：只在当轮请求有效，onDone 后 finally 里把带图消息还原成纯文本再落检查点，否则 token 爆炸 + history.json 膨胀
