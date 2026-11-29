@@ -1,7 +1,7 @@
 {
-  "version": "0.8.61",
-  "code": 97,
-  "notes": "移除输入框下方的「已启用 love-companion」技能提示条，底部输入区更简洁。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.61/yansui-ai-0.8.61-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.61/yansui-ai-0.8.61-release.apk"
+  "version": "0.8.62",
+  "code": 98,
+  "notes": "修复收起键盘时输入栏先上弹再回落的问题：底部预留高度改为随键盘动画平滑过渡，不再瞬间跳变。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.62/yansui-ai-0.8.62-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.62/yansui-ai-0.8.62-release.apk"
 }

@@ -566,9 +566,17 @@ fun ChatScreen(
     val items = remember { mutableStateListOf<ChatItem>() }
 
     // 键盘弹起时底部导航胶囊被键盘顶掉，navInset 不该再预留，
-    // 否则整个输入区会被多抬 86dp，和键盘之间空出一大截
+    // 否则整个输入区会被多抬 86dp，和键盘之间空出一大截。
+    // 注意 isImeVisible 是 boolean、翻转是瞬时的，而 imePadding() 是平滑动画；
+    // 若 inset 直接跳变，收键盘瞬间输入栏会先弹上去再被 imePadding 拉回 → 抖动。
+    // 用动画平滑过渡，让它和 imePadding 的收缩同步。
     val imeVisible = WindowInsets.isImeVisible
-    val inputBottomInset = if (imeVisible) 0.dp else bottomInset
+    val insetProgress by animateFloatAsState(
+        targetValue = if (imeVisible) 0f else 1f,
+        animationSpec = tween(200, easing = FastOutSlowInEasing),
+        label = "inputBottomInset"
+    )
+    val inputBottomInset = bottomInset * insetProgress
 
     // 从显示流恢复完整对话（含历史话题分隔；手机杀后台/退出重开后记录仍在）
     val seenSize = remember { mutableStateOf(0) }
