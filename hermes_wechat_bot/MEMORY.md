@@ -199,6 +199,14 @@
 - 修复：shape 改为按状态选——pendingImageUri==null && quotedText==null 用 Capsule()（单行保留药丸形），否则 RoundedCornerShape(22.dp) 固定圆角不随高度变。fallback 分支本来就是固定圆角不用动
 - 规则：**Capsule/FullRound 形状别用在会动态变高的容器上**——半径跟着高度走，内容一多就鼓成椭圆溢出；多行场景用固定圆角 RoundedCornerShape，单行才用胶囊
 
+## 2026-11-29 图片独立胶囊 + 一次多选多图（v0.8.59）
+- 用户：图片预览不要挤在输入框里，单独做胶囊；且问能否一次传多张
+- UI：图片预览从输入栏外壳内搬到外层 Column 的独立胶囊（Surface + RoundedCornerShape(18dp)），横排缩略图可横向滚动、每张右上角 ✕ 单独删、右侧 ✕ 清空全部；输入栏外壳恢复单行胶囊（shape 判断只看 quotedText）
+- 多选：GetContent→GetMultipleContents，pendingImageUri/pendingThumb→pendingImages: List<PendingImage(uri,thumb)>，上限 9 张防撑爆；缩略图异步解码后按 uri 匹配更新 state（不能整体覆盖，否则后完成的回调会冲掉刚加的图）
+- 协议链路：AgentLoop.run 新增 imageDataUrls: List<String>（content 数组里 forEach 塞多个 image_url），AgentEngine.send 新增 imageBase64s: List<String>；都放在旧单图参数之后并 `ifEmpty { 旧参数 }` 兜底，Main.kt/AgentTaskService 等旧调用点零改动
+- stripImagesFromHistory 改 mapNotNull 只取非空 text，避免多张图留下多个空行；fallback 文案改通用「（图片已看过）」
+- 规则：**扩展对外函数签名时新参数追加在末尾并用 ifEmpty{旧参数} 兜底**，能保住所有旧调用点不用改；异步任务回写列表 state 要按标识定位单项，别整体赋值
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
