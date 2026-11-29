@@ -169,6 +169,12 @@
 - 分段坑：弹层有纯文本/多模态 FilterChip 切换，shown = all.filter{vision==visionOnly}。同一厂商的行可能跨两个分段，分组小标题必须基于过滤后的 shown 用 forEachIndexed 比较「上一个的 provider」来插入，不能基于 all 全量分组（否则某段里厂商标题缺失或错位）
 - 保持每组内顺序稳定靠 all 的物理排序，不额外 sortBy（sortBy 会把纯文本/视觉打乱）
 
+## 2026-11-29 移除设置页 OpenAI 供应商片（v0.8.54）
+- 用户发现设置页 API 有 OpenAI 片但模型列表没有（两边不一致）。解释：OpenAI 国内直连不了，当初定的是全国内可直连端点，模型预设没纳入；设置页那条是硬编码进来的。给两个方向（加进列表需代理 vs 去掉片保持一致），用户选「去掉」
+- 改动：Screens.kt 两处——providers 里 `builtin.add("openai" to (...))` 删除；builtinUrls 里 `+ "https://api.openai.com/v1"` 删除
+- 保留：AgentEngine.kt:196 `else -> "openai"` 与 Screens.kt:711 `family = "openai"` 是 OpenAI 兼容协议的 family 默认值，跟供应商片无关，不能删
+- 规则：用户说「去掉某供应商」时，只删展示/可选列表项，别动协议兼容层的 family 默认值——那是接口格式标识不是厂商
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
