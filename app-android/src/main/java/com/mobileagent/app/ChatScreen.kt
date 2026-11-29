@@ -1040,6 +1040,8 @@ fun ChatScreen(
     var quotedText by remember { mutableStateOf<String?>(null) } // 追问引用的上文（输入框中显为引用条）
     var clearTarget by remember { mutableStateOf(-1) } // 「清除」待确认的 items 下标
     var previewPath by remember { mutableStateOf<String?>(null) } // 全屏图片预览的文件路径
+    var exportReq by remember { mutableStateOf<ExportRequest?>(null) } // 导出面板当前请求（单条或整段对话）
+    var exportBusy by remember { mutableStateOf(false) } // 导出写入中（防重复点击）
     // 多模态：待发送的图片列表（Uri + 缩略图），随下一条消息发出，发出即清
     var pendingImages by remember { mutableStateOf<List<PendingImage>>(emptyList()) }
     var pendingFiles by remember { mutableStateOf<List<PendingFile>>(emptyList()) }
@@ -1050,6 +1052,28 @@ fun ChatScreen(
 
     fun toast(msg: String) {
         android.widget.Toast.makeText(ctxRef, msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    // 导出：生成字节 → 写入 SAF 选中的 Uri；重名由系统对话框处理，失败 toast 具体原因
+    fun doExport(uri: Uri?, fmt: String, req: ExportRequest) {
+        if (uri == null) { toast("已取消导出"); return }
+        exportBusy = true
+        Thread {
+            val r = runCatching {
+                val bytes = exportBytes(fmt, req.content)
+                ctxRef.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                    ?: error("无法打开保存位置")
+                bytes.size
+            }
+            main.post {
+                exportBusy = false
+                exportReq = null
+                r.fold(
+                    { size -> toast("已保存为 ${fmt.uppercase()}（$size 字节）") },
+                    { toast("导出失败：${it.message ?: "未知错误"}") }
+                )
+            }
+        }.start()
     }
 
     // 追问挂上引用后直接聚焦输入框、弹键盘
@@ -1123,6 +1147,30 @@ fun ChatScreen(
     val realGlass = isRenderEffectSupported()
     val backdrop = rememberLayerBackdrop()
 
+    // 导出启动器：CreateDocument 的 MIME 在构造时固定，每种格式各一个（建议文件名在 launch 时传）
+    val exportTxtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        exportReq?.let { doExport(uri, "txt", it) }
+    }
+    val exportMdLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        exportReq?.let { doExport(uri, "md", it) }
+    }
+    val exportPdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        exportReq?.let { doExport(uri, "pdf", it) }
+    }
+    val exportDocxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { uri ->
+        exportReq?.let { doExport(uri, "docx", it) }
+    }
+    fun launchExport(fmt: String) {
+        val req = exportReq ?: return
+        val name = exportFileName(req, fmt)
+        when (fmt) {
+            "txt" -> exportTxtLauncher.launch(name)
+            "pdf" -> exportPdfLauncher.launch(name)
+            "docx" -> exportDocxLauncher.launch(name)
+            else -> exportMdLauncher.launch(name)
+        }
+    }
+
     // 运行确认桥：工具链敏感操作 → 弹确认对话框（原型待确认卡片态）
     DisposableEffect(engine) {
         engine.onConfirmRequest = { cmd, respond ->
@@ -1193,6 +1241,22 @@ fun ChatScreen(
         if (engine.startNewSession() == null) return // 执行中，拒绝
         if (items.isEmpty() || items.last() is ChatItem.Divider) return
         items += ChatItem.Divider("新话题 · 上次对话已存入历史")
+    }
+
+    /** 整段对话合并导出的内容：用户/AI 分角色标注，工具结果截断收录 */
+    fun exportAllContent(): String {
+        val ts = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        val sb = StringBuilder("# 言岁AI 对话记录\n\n> 导出时间：$ts\n\n")
+        items.forEach { m ->
+            when (m) {
+                is ChatItem.User -> sb.append("**👤 用户**\n\n").append(m.text).append("\n\n")
+                is ChatItem.Agent -> sb.append("**🤖 言岁AI**\n\n").append(m.text).append("\n\n")
+                is ChatItem.Tool -> sb.append("**🔧 工具 · ${m.name}**\n\n").append(m.result.take(500)).append("\n\n")
+                is ChatItem.Divider -> sb.append("---\n\n**${m.label}**\n\n")
+                else -> {}
+            }
+        }
+        return sb.toString()
     }
 
     fun send() {
@@ -1366,6 +1430,22 @@ fun ChatScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
+            // 整段对话合并导出（批量入口）：合并用户/AI/工具记录为一个文件
+            Surface(
+                onClick = { exportReq = ExportRequest("对话记录-" + java.text.SimpleDateFormat("MMdd-HHmm", java.util.Locale.getDefault()).format(java.util.Date()), exportAllContent(), batch = true) },
+                enabled = items.any { it is ChatItem.User || it is ChatItem.Agent },
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            ) {
+                Text(
+                    "⇪ 导出",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            Spacer(Modifier.width(6.dp))
             // 模型徽章：点击弹出选模型层
             Surface(
                 onClick = { showPicker = true },
@@ -1468,6 +1548,13 @@ fun ChatScreen(
                     }
                     MenuRow("↗", "分享") {
                         shareText(content)
+                        menuIdx = -1
+                    }
+                    MenuRow("⇪", "导出为文件") {
+                        exportReq = ExportRequest(
+                            title = content.lineSequence().firstOrNull()?.take(16) ?: "导出",
+                            content = content
+                        )
                         menuIdx = -1
                     }
                     MenuDivider()
@@ -2030,6 +2117,16 @@ fun ChatScreen(
             confirmButton = {
                 TextButton(onClick = { viewingSession = null }) { Text("关闭") }
             }
+        )
+    }
+
+    // 导出面板：格式选择 + 预览 + 保存（SAF 由 launchExport 接管）
+    exportReq?.let { req ->
+        ExportDialog(
+            req = req,
+            busy = exportBusy,
+            onDismiss = { if (!exportBusy) exportReq = null },
+            onExport = { fmt -> launchExport(fmt) }
         )
     }
 

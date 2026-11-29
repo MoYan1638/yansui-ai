@@ -409,3 +409,5 @@
 - 冒烟标准动作补全：am start 的 Activity 全名是 com.yansui.app/com.mobileagent.app.MainActivity（包名≠命名空间），写错报 "Activity does not exist" 而非崩溃
 - v0.8.76 滚动修复（两层坑）：① 时序——恢复历史 effect 先把 seenSize 设成 items.size，items.size 监听 effect 判断「变大」恒假，滚动分支永不执行 → 打开停在顶部；对策=在加载 effect 里直接跳。② Compose 坑——LazyListState.scrollToItem(lastIndex) 语义是「末条顶边对齐视口顶」，末条比屏高（长 Markdown 回复）时不会被钳制到底，视觉上停在半截；对策=snapToChatEnd：scrollToItem 后 while(canScrollForward) scrollBy(viewportEndOffset) 续滚。另 rememberLazyListState 在旧版无 isScrolledToTheBottom()，用 canScrollForward 判断
 - gh release create 与 git push 走的通道可用性不同：git push 502 时 gh 往往还能用；先建 release 后补 push 也行
+- v0.8.77 文件附件：📄 按钮（SAF GetContent */*）→ 后台线程读字节（≤200KB；控制字符/替换符占比>5% 判二进制拒绝）→ PendingFile(name,content)；发送时附件全文拼 prompt 尾部（<file> 围栏包裹防格式冲突），气泡只显文件名胶囊（ChatItem.User.files）；至多 3 个
+  - 坑：ChatScreen 局部 fun toast 声明位置在文件后段，lambda 里引用会 Unresolved —— 局部函数必须先声明后引用，把 toast 提到 keyboard 声明后
