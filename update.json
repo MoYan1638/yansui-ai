@@ -1,7 +1,7 @@
 {
-  "version": "0.8.62",
-  "code": 98,
-  "notes": "修复收起键盘时输入栏先上弹再回落的问题：底部预留高度改为随键盘动画平滑过渡，不再瞬间跳变。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.62/yansui-ai-0.8.62-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.62/yansui-ai-0.8.62-release.apk"
+  "version": "0.8.63",
+  "code": 99,
+  "notes": "弹窗加入场淡入缩放与退场动画，模型选择行、自定义接口行、新增入口加按压缩放反馈，交互不再生硬。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.63/yansui-ai-0.8.63-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.63/yansui-ai-0.8.63-release.apk"
 }

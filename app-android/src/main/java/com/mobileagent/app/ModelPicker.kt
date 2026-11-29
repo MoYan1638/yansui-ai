@@ -4,7 +4,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -345,13 +344,13 @@ fun ModelPickerSheet(
                                 else Color.Transparent,
                                 shape = RoundedCornerShape(14.dp)
                             )
-                            .clickable {
+                            .pressScale(onClick = {
                                 // Key 已在保存时按厂商存好（可为空，本地接口）；直接切配置
                                 val k = engine.keyFor(providerKeyOf(cp.baseUrl)) ?: ""
                                 engine.saveConfig(cp.baseUrl, k, cp.model)
                                 onSwitched()
                                 onDismiss()
-                            }
+                            })
                             .padding(horizontal = 10.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -400,7 +399,7 @@ fun ModelPickerSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { showCustom = true }
+                    .pressScale(onClick = { showCustom = true })
                     .padding(horizontal = 6.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -459,7 +458,7 @@ private fun ModelRow(preset: ModelPreset, selected: Boolean, onClick: () -> Unit
                 color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent,
                 shape = RoundedCornerShape(14.dp)
             )
-            .clickable(onClick = onClick)
+            .pressScale(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
