@@ -182,6 +182,12 @@
 - 修复：displayName(null) 文案「选择模型」→「暂未选择模型」（用户要求）；"1"本身不动——手填模型名原样显示是自定义接口的特性，无法也无须启发式判断"像不像模型名"
 - 规则：用户报"显示了奇怪的值"时，先分清是渲染 bug 还是数据本身就是那个值（查数据源头，别急着改渲染）；文案类小改动也要走完整发包流程
 
+## 2026-11-29 多模态模型名去掉「看图」后缀（v0.8.56）
+- 用户截图指出：多模态分段里名字都带「看图」+「看图」徽章，双重冗余，且 GLM-4.6V Flash 那行徽章挤到窗口数字旁边溢出
+- 改动：vision=true 的预设 name 全部去「看图」后缀（DeepSeek 看图→DeepSeek-V4 Vision、Kimi K2.7 看图→Kimi K2.7、GLM-4.6V 看图→GLM-4.6V、通义 VL 看图→通义 VL），badges 里的「看图」徽章也全删（Kimi K2 / MiniMax M2 / 硅基流动两片同样处理）
+- displayName 按 model id 匹配，改 name 不影响老用户已选模型的顶栏显示（自动跟随新名）
+- 规则：分段/过滤器已经表达的信息，条目名和徽章里不要再重复——冗余标注不仅啰嗦还会把行挤溢出
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
