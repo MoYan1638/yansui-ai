@@ -11,8 +11,8 @@ android {
         applicationId = "com.yansui.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 108
-        versionName = "0.8.72"
+        versionCode = 109
+        versionName = "0.8.73"
     }
 
     // 正式签名：密钥与密码在 signing/signing.properties（不入库，本地保管；丢了就无法再升级）

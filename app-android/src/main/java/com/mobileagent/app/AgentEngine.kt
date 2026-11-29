@@ -16,6 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -360,9 +361,10 @@ class AgentEngine(
 
     // ---- 显示流（对话页完整记录，跨话题保留；与模型上下文 history 分离） ----
 
-    private fun msgEntry(role: String, content: String, quote: String? = null): JsonObject = buildJsonObject {
+    private fun msgEntry(role: String, content: String, quote: String? = null, imageFiles: List<String> = emptyList()): JsonObject = buildJsonObject {
         put("t", JsonPrimitive("m")); put("r", JsonPrimitive(role)); put("c", JsonPrimitive(content))
         if (!quote.isNullOrBlank()) put("q", JsonPrimitive(quote)) // 引用上文（追问时挂的引用条）
+        if (imageFiles.isNotEmpty()) put("imgs", buildJsonArray { imageFiles.forEach { add(JsonPrimitive(it)) } }) // 已发图缩略图路径
     }
 
     private fun loadStream() {
@@ -396,9 +398,29 @@ class AgentEngine(
     }
 
     /** 新一轮开始：先把用户消息写进显示流（工具卡片随后按序插入，重启后顺序不乱） */
-    fun beginTurn(userText: String, quote: String? = null) {
-        stream.add(msgEntry("user", userText, quote))
+    /** 本轮开始：用户消息入显示流；imageFiles=已发图缩略图文件路径（重启后历史气泡仍能显示） */
+    fun beginTurn(userText: String, quote: String? = null, imageFiles: List<String> = emptyList()) {
+        stream.add(msgEntry("user", userText, quote, imageFiles))
         saveStream()
+    }
+
+    /** 补挂已发图缩略图到最近的用户消息（后台重试解码成功后回填用） */
+    fun appendUserImages(paths: List<String>) {
+        if (paths.isEmpty()) return
+        for (i in stream.indices.reversed()) {
+            val e = stream[i]
+            if (e["t"]?.jsonPrimitive?.contentOrNull == "m" && e["r"]?.jsonPrimitive?.contentOrNull == "user") {
+                val old = e["imgs"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+                stream[i] = msgEntry(
+                    "user",
+                    e["c"]?.jsonPrimitive?.contentOrNull ?: "",
+                    e["q"]?.jsonPrimitive?.contentOrNull,
+                    old + paths
+                )
+                saveStream()
+                return
+            }
+        }
     }
 
     /** 一次工具调用完成：写进显示流（旧版只在内存里，重启就没了） */
@@ -427,6 +449,7 @@ class AgentEngine(
         val args: String = "",
         val ok: Boolean = true,
         val result: String = "",
+        val images: List<String> = emptyList(), // 已发图缩略图文件路径（user 条目）
     )
 
     /** 对话页显示流条目 */
@@ -443,7 +466,8 @@ class AgentEngine(
             else -> DisplayEntry(
                 it["r"]?.jsonPrimitive?.contentOrNull ?: "",
                 it["c"]?.jsonPrimitive?.contentOrNull ?: "",
-                it["q"]?.jsonPrimitive?.contentOrNull
+                it["q"]?.jsonPrimitive?.contentOrNull,
+                images = it["imgs"]?.jsonArray?.mapNotNull { p -> p.jsonPrimitive.contentOrNull } ?: emptyList()
             )
         }
     }

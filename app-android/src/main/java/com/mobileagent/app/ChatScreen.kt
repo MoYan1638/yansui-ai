@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -116,10 +117,13 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.shapes.Capsule
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** 会话流条目：用户气泡 / Agent 气泡 / 工具执行卡片（原型三态）/ meta 行 */
 private sealed interface ChatItem {
-    data class User(val text: String, val quote: String? = null) : ChatItem
+    /** 用户气泡；imageFiles=已发图缩略图文件路径（落盘持久，重启后仍显示） */
+    data class User(val text: String, val quote: String? = null, val imageFiles: List<String> = emptyList()) : ChatItem
     data class Agent(val text: String) : ChatItem
     data class Meta(val rounds: Int, val maxRounds: Int, val tokens: Int, val skills: Int) : ChatItem
     /** 会话分隔：新话题开始处（旧记录保留在上方） */
@@ -139,28 +143,57 @@ private val FailColor = Color(0xFFE05A5A)
 
 // ---------- 多模态发图：解码缩放 + 压缩为 JPEG base64（OpenAI 兼容多模态协议） ----------
 
-/** 待发送的一张图：原 Uri + 异步解码出的缩略图 */
-private data class PendingImage(val uri: Uri, val thumb: Bitmap? = null)
+/** 待发送的一张图：原 Uri + 异步解码出的缩略图；failed=三层解码都失败（UI 标“解码失败”） */
+private data class PendingImage(val uri: Uri, val thumb: Bitmap? = null, val failed: Boolean = false)
 
 /** 单次最多带几张图，避免一次选满相册把请求撑爆 */
 private const val MAX_PENDING_IMAGES = 9
 
-/** 解码图片并缩到 maxDim 以内（inSampleSize 粗缩后精确缩放）；失败返回 null */
+/** 解码图片并缩到 maxDim 以内；三层兜底：BitmapFactory → ImageDecoder（HEIF/特殊格式）→ MediaStore 缩略图（云图占位）；全败返回 null */
 private fun decodeScaledBitmap(ctx: Context, uri: Uri, maxDim: Int): Bitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
-    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-    val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-        ?: return null
-    val longest = maxOf(bmp.width, bmp.height)
-    if (longest <= maxDim) return bmp
-    val scale = maxDim.toFloat() / longest
-    return Bitmap.createScaledBitmap(
-        bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true
-    )
+    // ① BitmapFactory：本地常规图最快路径
+    runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            if (bmp != null) {
+                val longest = maxOf(bmp.width, bmp.height)
+                if (longest <= maxDim) return bmp
+                val scale = maxDim.toFloat() / longest
+                return Bitmap.createScaledBitmap(
+                    bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true
+                )
+            }
+        }
+    }
+    // ② ImageDecoder：HEIF/宽色域等特殊格式；软件位图避免 HARDWARE 位图无法压 JPEG
+    runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val src = ImageDecoder.createSource(ctx.contentResolver, uri)
+            return ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val longest = maxOf(info.size.width, info.size.height)
+                if (longest > maxDim) {
+                    val scale = maxDim.toFloat() / longest
+                    decoder.setTargetSize(
+                        (info.size.width * scale).toInt().coerceAtLeast(1),
+                        (info.size.height * scale).toInt().coerceAtLeast(1)
+                    )
+                }
+            }
+        }
+    }
+    // ③ MediaStore 缩略图：云相册占位图（本地无原图但媒体库有小图也能出）
+    runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            return ctx.contentResolver.loadThumbnail(uri, android.util.Size(maxDim, maxDim), null)
+        }
+    }
+    return null
 }
 
 /** 图片 → JPEG base64（发送用，最长边 1280px / 质量 80，控制 token 与体积） */
@@ -169,6 +202,18 @@ private fun imageToBase64(ctx: Context, uri: Uri): String? = runCatching {
     val out = java.io.ByteArrayOutputStream()
     bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
     Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+}.getOrNull()
+
+/** 已发图缩略图落盘目录（会话流里存路径，重启后历史气泡仍能显示） */
+private fun thumbDir(ctx: Context): java.io.File =
+    java.io.File(ctx.filesDir, "img_cache").apply { mkdirs() }
+
+/** 缩略图写文件（JPEG q72，320px 约 20~40KB）；超过 300 张自动清最旧的 100 张 */
+private fun writeThumbFile(ctx: Context, bmp: Bitmap, turnId: Long, index: Int): String? = runCatching {
+    val f = java.io.File(thumbDir(ctx), "t${turnId}_$index.jpg")
+    f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 72, it) }
+    thumbDir(ctx).listFiles()?.sortedBy { it.name }?.takeIf { it.size > 300 }?.take(100)?.forEach { it.delete() }
+    f.absolutePath
 }.getOrNull()
 
 // ---------- 长按菜单（参照豆包形态：贴气泡浮出的卡片＝图标快捷行 + 竖排列表，危险项红字垫底） ----------
@@ -301,6 +346,7 @@ private fun Bubble(
     text: String,
     isUser: Boolean,
     quote: String? = null,
+    thumbs: List<String> = emptyList(),
     menuOpen: Boolean = false,
     onLongPress: () -> Unit = {},
     onDismissMenu: () -> Unit = {},
@@ -367,9 +413,21 @@ private fun Bubble(
                     }
                     Spacer(Modifier.height(6.dp))
                 }
+                // 已发图缩略图行：引用条之下、文字之上
+                if (thumbs.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(start = 15.dp, end = 15.dp, top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        thumbs.take(4).forEach { SentThumb(it) }
+                    }
+                }
                 Text(
                     text,
-                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(
+                        horizontal = 15.dp,
+                        vertical = if (thumbs.isNotEmpty()) 8.dp else 12.dp
+                    ),
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -400,6 +458,30 @@ private fun Bubble(
                     Column(modifier = Modifier.padding(vertical = 6.dp)) { menu() }
                 }
             }
+        }
+    }
+}
+
+/** 已发图缩略图：从落盘文件异步解码（文件被系统清了就显示占位块，不炸） */
+@Composable
+private fun SentThumb(path: String, size: Dp = 84.dp) {
+    var bmp by remember(path) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(path) {
+        bmp = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+    ) {
+        bmp?.let {
+            Image(
+                bitmap = it.asImageBitmap(),
+                contentDescription = "已发送图片",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -584,7 +666,7 @@ fun ChatScreen(
             engine.streamEntries().forEach { e ->
                 when (e.tag) {
                     "divider" -> items += ChatItem.Divider(e.content)
-                    "user" -> items += ChatItem.User(e.content, e.quote)
+                    "user" -> items += ChatItem.User(e.content, e.quote, e.images)
                     "assistant" -> items += ChatItem.Agent(e.content)
                     "tool" -> items += ChatItem.Tool(
                         id = items.size,
@@ -637,7 +719,9 @@ fun ChatScreen(
                 Thread {
                     val thumb = runCatching { decodeScaledBitmap(ctxRef, pi.uri, 320) }.getOrNull()
                     main.post {
-                        pendingImages = pendingImages.map { if (it.uri == pi.uri) it.copy(thumb = thumb) else it }
+                        pendingImages = pendingImages.map {
+                            if (it.uri == pi.uri) it.copy(thumb = thumb, failed = thumb == null) else it
+                        }
                     }
                 }.start()
             }
@@ -737,14 +821,40 @@ fun ChatScreen(
             else "（引用上文：${quote.take(500)}）\n\n${text.ifBlank { imageHint }}"
         input = ""
         quotedText = null
+        // 已解码出的缩略图立刻落盘：气泡显示 + 会话流持久（重启后历史里图仍在）
+        val turnId = System.currentTimeMillis()
+        val thumbFiles = imgs.mapIndexed { i, pi ->
+            pi.thumb?.let { writeThumbFile(ctxRef, it, turnId, i) }
+        }
+        val imageFiles = thumbFiles.filterNotNull()
         pendingImages = emptyList()
         running = true
-        items += ChatItem.User(displayText, quote)
-        engine.beginTurn(displayText, quote) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
+        items += ChatItem.User(displayText, quote, imageFiles)
+        val userItemIdx = items.lastIndex
+        engine.beginTurn(displayText, quote, imageFiles) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
         var toolSeq = 0
         Thread {
             // 图片压缩放发送线程：主线程只管 UI；解码失败的那张自动跳过
             val imgB64s = imgs.mapNotNull { imageToBase64(ctxRef, it.uri) }
+            // 主线程没解出缩略图的，这里用三层兜底再试一次（成功就补写文件并回填气泡）
+            imgs.forEachIndexed { i, pi ->
+                if (thumbFiles[i] == null) {
+                    val retry = runCatching { decodeScaledBitmap(ctxRef, pi.uri, 320) }.getOrNull()
+                    if (retry != null) {
+                        val path = writeThumbFile(ctxRef, retry, turnId, i)
+                        if (path != null) main.post {
+                            (items.getOrNull(userItemIdx) as? ChatItem.User)?.let { u ->
+                                items[userItemIdx] = u.copy(imageFiles = u.imageFiles + path)
+                            }
+                            engine.appendUserImages(listOf(path))
+                        }
+                    }
+                }
+            }
+            if (imgs.isNotEmpty() && imgB64s.isEmpty()) {
+                // 全部图都解不出来（云图占位/格式不支持）：明说，不让用户以为图发出去了
+                main.post { items += ChatItem.Agent("⚠ 附带的图片没能读取（可能是云相册原图未下载到本机），本次只发送了文字。可先在相册里打开该图再重试。") }
+            }
             engine.send(
                 input = prompt,
                 imageBase64s = imgB64s,
@@ -966,6 +1076,7 @@ fun ChatScreen(
                             text = m.text,
                             isUser = true,
                             quote = m.quote,
+                            thumbs = m.imageFiles,
                             menuOpen = menuIdx == idx,
                             onLongPress = { menuIdx = idx },
                             onDismissMenu = { menuIdx = -1 },
@@ -1071,6 +1182,15 @@ fun ChatScreen(
                                             contentDescription = "待发送图片",
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else if (pi.failed) {
+                                        // 三层解码全失败：明说原因，不再无声灰块
+                                        Text(
+                                            "无法读取",
+                                            fontSize = 8.sp,
+                                            lineHeight = 9.sp,
+                                            color = FailColor,
+                                            modifier = Modifier.align(Alignment.Center).padding(horizontal = 3.dp)
                                         )
                                     }
                                     Box(
