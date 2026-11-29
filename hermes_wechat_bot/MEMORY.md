@@ -5,7 +5,7 @@
 - 域名解析：DNSPod CNAME `yansui → cname.vercel-dns.com`（不是 A 记录；A 要固定 IPv4，Vercel 靠 CNAME 路由）；证书由 Vercel 在 DNS 生效后自动签发
 - 验证链：nslookup CNAME 生效 → curl -I 返回 200 → curl 页面标题/版本 API 正常（releases/latest 拉到 v0.8.72）
 - 流程坑：① Vercel CLI 装了但需 `--token`（dashboard /account/tokens 生成）② `gh repo create --push` 走 https 会撞 502 代理问题，push 一律用 `ssh://git@ssh.github.com:443/...` ③ `vercel domains add` 不接项目名参数，绑项目域名用 `vercel alias set <deployment> <domain>` 或 dashboard
-- **安全**：用户曾把 Vercel token 明文发进对话，用完应提醒去 /account/tokens 删除
+- **安全**：Vercel token 按 user 要求长期保留，存放于本机 `C:\Users\24447\.vercel_token`（主目录、不在任何 git 仓库内）；**严禁**把 token 本体写进 MEMORY.md 或任何会推到公开仓库的文件——只记位置指针。使用：`vercel <cmd> --token $(cat ~/.vercel_token)`（bash）/ `--token $(Get-Content C:\Users\24447\.vercel_token)`（PowerShell）
 
 ## 2026-11-30 关于面板排版：品牌语独立成行（v0.8.72）
 - 用户反馈品牌语和功能介绍挤在一行又长又闷 → 拆两行：品牌语「言赴岁安 · 让AI常伴」单独一行（primary 强调色 + Medium 字重，不加句号），功能介绍「把大模型装进口袋：…」另起一行灰色正文
