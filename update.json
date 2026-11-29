@@ -1,7 +1,7 @@
 {
-  "version": "0.8.55",
-  "code": 91,
-  "notes": "未连接模型时，右上角徽章文案由「选择模型」改为「暂未选择模型」，语义更准确。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.55/yansui-ai-0.8.55-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.55/yansui-ai-0.8.55-release.apk"
+  "version": "0.8.56",
+  "code": 92,
+  "notes": "多模态模型名去掉「看图」后缀和徽章：已在多模态分段里无需重复标注，徽章不再挤到溢出。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.56/yansui-ai-0.8.56-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.56/yansui-ai-0.8.56-release.apk"
 }

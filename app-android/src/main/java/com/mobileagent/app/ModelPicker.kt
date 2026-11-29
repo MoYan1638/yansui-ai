@@ -110,23 +110,23 @@ object ModelPresets {
             badges = listOf("新", "低价")
         ),
         ModelPreset(
-            provider = "deepseek", name = "DeepSeek 看图",
+            provider = "deepseek", name = "DeepSeek-V4 Vision",
             baseUrl = "https://api.deepseek.com/v1", model = "deepseek-v4-flash-vision-exp",
             desc = "DeepSeek 视觉版，截图文档都能读", window = "128K",
-            badges = listOf("新", "看图"), vision = true
+            badges = listOf("新"), vision = true
         ),
         // Kimi
         ModelPreset(
             provider = "moonshot", name = "Kimi K2",
             baseUrl = "https://api.moonshot.cn/v1", model = "kimi-k2-0905-preview",
             desc = "长文与代码，原生多模态可看图", window = "256K",
-            badges = listOf("长上下文", "看图"), vision = true
+            badges = listOf("长上下文"), vision = true
         ),
         ModelPreset(
-            provider = "moonshot", name = "Kimi K2.7 看图",
+            provider = "moonshot", name = "Kimi K2.7",
             baseUrl = "https://api.moonshot.cn/v1", model = "kimi-k2.7-code",
             desc = "看图写代码都强，长上下文", window = "256K",
-            badges = listOf("看图", "长上下文"), vision = true
+            badges = listOf("长上下文"), vision = true
         ),
         // 智谱 GLM
         ModelPreset(
@@ -147,16 +147,16 @@ object ModelPresets {
             badges = listOf("低价")
         ),
         ModelPreset(
-            provider = "zhipu", name = "GLM-4.6V 看图",
+            provider = "zhipu", name = "GLM-4.6V",
             baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6v",
             desc = "智谱视觉版，截图 / 文档 / 图表都能读", window = "128K",
-            badges = listOf("看图"), vision = true
+            vision = true
         ),
         ModelPreset(
-            provider = "zhipu", name = "GLM-4.6V Flash 看图",
+            provider = "zhipu", name = "GLM-4.6V Flash",
             baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6v-flash",
             desc = "智谱视觉版，永久免费", window = "128K",
-            badges = listOf("免费", "看图"), vision = true
+            badges = listOf("免费"), vision = true
         ),
         // 通义千问
         ModelPreset(
@@ -171,16 +171,16 @@ object ModelPresets {
             badges = listOf("快", "低价")
         ),
         ModelPreset(
-            provider = "qwen", name = "通义 VL 看图",
+            provider = "qwen", name = "通义 VL",
             baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen-vl-max",
             desc = "阿里视觉版，图片理解稳定", window = "32K",
-            badges = listOf("看图"), vision = true
+            vision = true
         ),
         ModelPreset(
-            provider = "qwen", name = "通义 VL Flash 看图",
+            provider = "qwen", name = "通义 VL Flash",
             baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen3-vl-flash",
             desc = "阿里新一代视觉，快且稳", window = "256K",
-            badges = listOf("新", "看图"), vision = true
+            badges = listOf("新"), vision = true
         ),
         // MiniMax
         ModelPreset(
@@ -193,7 +193,7 @@ object ModelPresets {
             provider = "minimax", name = "MiniMax M2",
             baseUrl = "https://api.minimaxi.com/v1", model = "MiniMax-M2",
             desc = "多模态与语音见长", window = "200K",
-            badges = listOf("看图"), vision = true
+            vision = true
         ),
         // 硅基流动
         ModelPreset(
@@ -206,13 +206,13 @@ object ModelPresets {
             provider = "siliconflow", name = "硅基流动 · VL",
             baseUrl = "https://api.siliconflow.cn/v1", model = "Qwen/Qwen2.5-VL-72B-Instruct",
             desc = "聚合平台视觉模型，一个 Key 直接看图", window = "32K",
-            badges = listOf("聚合", "看图"), vision = true
+            badges = listOf("聚合"), vision = true
         ),
         ModelPreset(
             provider = "siliconflow", name = "硅基流动 · Qwen3-VL",
             baseUrl = "https://api.siliconflow.cn/v1", model = "Qwen/Qwen3-VL-8B-Instruct",
             desc = "聚合平台视觉，轻量省额度", window = "32K",
-            badges = listOf("聚合", "看图"), vision = true
+            badges = listOf("聚合"), vision = true
         ),
     )
 
