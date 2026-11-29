@@ -133,6 +133,15 @@ import kotlinx.serialization.json.jsonPrimitive
 /** 方案动效规范的标准缓动曲线 */
 private val AppEasing = CubicBezierEasing(0.22f, 0.8f, 0.3f, 1f)
 
+/** 设置页分类导航元数据：标题 + 副标题（顺序即主页入口顺序） */
+private val settingsSections = listOf(
+    "模型与接口" to "供应商、API Key、接口地址",
+    "对话与记忆" to "新会话、清空记录、人设与记忆",
+    "数据与备份" to "导出备份、从备份恢复",
+    "系统与权限" to "电池白名单、Shizuku、技能更新",
+    "更新与自动化" to "应用更新、每周回顾、定时任务"
+)
+
 // ---------- 通用小组件（原型样式还原） ----------
 
 @Composable
@@ -1267,6 +1276,12 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var customTick by remember { mutableIntStateOf(0) } // 自定义供应商增删后重建供应商片
     var confirmDelCustom by remember { mutableStateOf<String?>(null) } // 待删除的自定义供应商 baseUrl
 
+    // 设置页分类导航：-1=主页（分类入口），0..4=各分类详情页。
+    // 所有状态/effect 仍留在顶层，切页只切渲染，下载进度等后台状态不丢。
+    var currentSection by rememberSaveable { mutableIntStateOf(-1) }
+    // 详情页按系统返回键回主页，而不是退出 App
+    androidx.activity.compose.BackHandler(enabled = currentSection >= 0) { currentSection = -1 }
+
     // 数据备份/恢复（导出明文 Key 随包走，换机可恢复；UI 提示妥善保管）
     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var backupMsg by remember { mutableStateOf("") }
@@ -1487,15 +1502,73 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             .fillMaxSize()
             .padding(horizontal = 20.dp)
     ) {
-        Text(
-            "模型设置",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(vertical = 14.dp)
-        )
+        ) {
+            if (currentSection >= 0) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { currentSection = -1 },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("‹", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(
+                if (currentSection < 0) "设置" else settingsSections[currentSection].first,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
 
+        AnimatedContent(
+            targetState = currentSection,
+            transitionSpec = {
+                (slideInHorizontally { it / 12 } + fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally { -it / 12 } + fadeOut(tween(150)))
+            },
+            label = "settingsSection"
+        ) { section ->
         LazyColumn(contentPadding = PaddingValues(bottom = 20.dp + bottomInset)) {
-            item {
+            if (section < 0) {
+                // 主页：分类入口卡片
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        settingsSections.forEachIndexed { idx, (title, sub) ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                shadowElevation = 2.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { currentSection = idx }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                item {
+                if (section == 0) {
+                // 模型与接口
                 TextButton(onClick = { showGuide = true }) {
                     Text("？如何获取 API Key · 各平台开通教程", style = MaterialTheme.typography.bodySmall)
                 }
@@ -1627,7 +1700,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 }
 
                 Spacer(Modifier.height(6.dp))
+                } // section 0
 
+                if (section == 1) {
+                // 对话与记忆 · 会话
                 SectionLabel("会话")
                 SettingsCard {
                 var confirmClearChats by remember { mutableStateOf(false) }
@@ -1741,6 +1817,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 )
                 }
 
+                } // section 1 (会话)
+
+                if (section == 2) {
+                // 数据与备份
                 SectionLabel("数据备份")
                 SettingsCard {
                     Text(
@@ -1792,6 +1872,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     )
                 }
 
+                } // section 2
+
+                if (section == 1) {
+                // 对话与记忆 · 人设与记忆
                 SectionLabel("人设与记忆")
                 SettingsCard {
                 var editPersona by remember { mutableStateOf(false) }
@@ -1912,7 +1996,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     )
                 }
                 }
+                } // section 1 (人设记忆)
 
+                if (section == 3) {
+                // 系统与权限 · 后台活跃
                 SectionLabel(
                     "后台活跃",
                     "白名单可防止长任务被系统冻杀（主动消息/定时任务需要）。国产 ROM（MIUI/EMUI/ColorOS 等）还需在系统设置里单独开启：自启动、后台弹出界面、锁后台。"
@@ -2044,7 +2131,10 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }
                 }
                 }
+                } // section 3
 
+                if (section == 4) {
+                // 更新与自动化 · 应用更新
                 SectionLabel("应用更新", "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。")
                 SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2186,9 +2276,11 @@ fun SettingsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     modifier = Modifier.padding(top = 6.dp)
                 ) { Text("＋ 添加主动任务") }
                 }
-
+                } // section 4
             }
+            } // else
         }
+        } // AnimatedContent
 
         // 删除自定义供应商确认（放在 LazyColumn 外，避免随列表滚动）
         confirmDelCustom?.let { url ->

@@ -1,7 +1,7 @@
 {
-  "version": "0.8.64",
-  "code": 100,
-  "notes": "视觉质感升级：拉开色板层次、正文放松行高、标题补字重，气泡与设置卡片去硬描边改微阴影浮起，圆角更舒展。液态玻璃底栏/输入栏保持不变。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.64/yansui-ai-0.8.64-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.64/yansui-ai-0.8.64-release.apk"
+  "version": "0.8.65",
+  "code": 101,
+  "notes": "设置页改为分类导航：主页 5 个分类入口（模型与接口/对话与记忆/数据与备份/系统与权限/更新与自动化），点进去才是该类详情页，返回键回主页，切页横滑过渡。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.65/yansui-ai-0.8.65-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.65/yansui-ai-0.8.65-release.apk"
 }
