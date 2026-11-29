@@ -1,5 +1,10 @@
 # 言岁AI · 经验教训备忘
 
+## 2026-11-30 App 对外地址换官网（v0.8.71）
+- 关于面板原「开源地址：github.com/…」替换为「官网：yansui.moyan06.icu」，点击 openUrl 直达；与落地页方案 A（不宣传 GitHub）一致
+- 规则：**App 内用户可见的地址一律用官网域名**；更新链路（update.json raw/镜像）、技能热更新、APK 下载等后台 GitHub 地址是机制不是露出，保持不动
+- 官网域名定稿：yansui.moyan06.icu（待部署 Cloudflare Pages）
+
 ## 2026-11-30 落地页刷新跑到详情页：浏览器 scroll restoration
 - 现象：在详情区刷新页面，回到的是详情区而不是首屏顶部。不是锚点残留，是浏览器默认 `history.scrollRestoration = 'auto'`（Chrome/Edge 会记住刷新前的滚动位置）
 - 修法：单屏首屏类落地页统一加 `history.scrollRestoration = 'manual'` + `window.addEventListener('load', () => window.scrollTo(0, 0))`；锚点跳转（#details）不受影响，锚点导航时手动滚动由 `html { scroll-behavior: smooth }` 接管
