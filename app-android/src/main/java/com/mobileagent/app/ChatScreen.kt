@@ -1243,22 +1243,6 @@ fun ChatScreen(
         items += ChatItem.Divider("新话题 · 上次对话已存入历史")
     }
 
-    /** 整段对话合并导出的内容：用户/AI 分角色标注，工具结果截断收录 */
-    fun exportAllContent(): String {
-        val ts = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-        val sb = StringBuilder("# 言岁AI 对话记录\n\n> 导出时间：$ts\n\n")
-        items.forEach { m ->
-            when (m) {
-                is ChatItem.User -> sb.append("**👤 用户**\n\n").append(m.text).append("\n\n")
-                is ChatItem.Agent -> sb.append("**🤖 言岁AI**\n\n").append(m.text).append("\n\n")
-                is ChatItem.Tool -> sb.append("**🔧 工具 · ${m.name}**\n\n").append(m.result.take(500)).append("\n\n")
-                is ChatItem.Divider -> sb.append("---\n\n**${m.label}**\n\n")
-                else -> {}
-            }
-        }
-        return sb.toString()
-    }
-
     fun send() {
         val text = input.trim()
         val imgs = pendingImages
@@ -1430,22 +1414,6 @@ fun ChatScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
-            // 整段对话合并导出（批量入口）：合并用户/AI/工具记录为一个文件
-            Surface(
-                onClick = { exportReq = ExportRequest("对话记录-" + java.text.SimpleDateFormat("MMdd-HHmm", java.util.Locale.getDefault()).format(java.util.Date()), exportAllContent(), batch = true) },
-                enabled = items.any { it is ChatItem.User || it is ChatItem.Agent },
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-            ) {
-                Text(
-                    "⇪ 导出",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                )
-            }
-            Spacer(Modifier.width(6.dp))
             // 模型徽章：点击弹出选模型层
             Surface(
                 onClick = { showPicker = true },

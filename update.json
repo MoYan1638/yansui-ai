@@ -1,7 +1,7 @@
 {
-  "version": "0.8.78",
-  "code": 114,
-  "notes": "新增导出功能：长按消息「导出为文件」（TXT/MD/PDF/DOCX 四格式，可预览）；顶栏「⇪ 导出」整段对话合并导出；保存路径自选，全程状态提示。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.78/yansui-ai-0.8.78-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.78/yansui-ai-0.8.78-release.apk"
+  "version": "0.8.79",
+  "code": 115,
+  "notes": "移除顶栏批量导出入口，仅保留长按消息的「导出为文件」（TXT/MD/PDF/DOCX）。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.79/yansui-ai-0.8.79-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.79/yansui-ai-0.8.79-release.apk"
 }

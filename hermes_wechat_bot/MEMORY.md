@@ -411,3 +411,9 @@
 - gh release create 与 git push 走的通道可用性不同：git push 502 时 gh 往往还能用；先建 release 后补 push 也行
 - v0.8.77 文件附件：📄 按钮（SAF GetContent */*）→ 后台线程读字节（≤200KB；控制字符/替换符占比>5% 判二进制拒绝）→ PendingFile(name,content)；发送时附件全文拼 prompt 尾部（<file> 围栏包裹防格式冲突），气泡只显文件名胶囊（ChatItem.User.files）；至多 3 个
   - 坑：ChatScreen 局部 fun toast 声明位置在文件后段，lambda 里引用会 Unresolved —— 局部函数必须先声明后引用，把 toast 提到 keyboard 声明后
+- v0.8.78 导出功能：单条（长按菜单「导出为文件」）+ 整段对话合并（顶栏「⇪ 导出」，用户/AI/工具分角色标注）
+  - 格式实现零三方依赖：TXT/MD 原文；PDF=android.graphics.pdf.PdfDocument+StaticLayout.Builder 分页（A4 595x842pt，标题/正文/等宽代码三档画笔）；DOCX=手写最小 OOXML（zip 三文件：[Content_Types].xml/_rels/.rels/word/document.xml，Word/WPS 可开，python 已验证结构合法）
+  - 坑1：TextPaint 在 android.text 包不是 android.graphics；Paint 没有 copy()，不同样式要独立建画笔
+  - 坑2：ActivityResultContracts.CreateDocument 的 MIME 在构造时固定（remember 不重建），一种格式一个 launcher
+  - 坑3：Kotlin 局部函数/变量不允许前向引用（后声明的 fun 不能在前面 lambda 里用）——导出字节大小直接在 runCatching 里 return 出来，别另开 helper
+  - 安全写文件用 openOutputStream(uri, "wt")（w=truncate，防旧内容残留）

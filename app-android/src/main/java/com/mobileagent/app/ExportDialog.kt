@@ -35,8 +35,8 @@ import java.util.zip.ZipOutputStream
  * - DOCX：手写最小 OOXML（本质是 zip 包），Word/WPS 可直接打开
  */
 
-/** 一次导出请求：title 用于建议文件名与 PDF 标题，batch 表示整段对话合并导出 */
-data class ExportRequest(val title: String, val content: String, val batch: Boolean = false)
+/** 一次导出请求：title 用于建议文件名与 PDF 标题 */
+data class ExportRequest(val title: String, val content: String)
 
 val EXPORT_FORMATS = listOf("md" to "MD", "txt" to "TXT", "pdf" to "PDF", "docx" to "DOCX")
 
@@ -235,7 +235,7 @@ fun ExportDialog(
     var fmt by remember(req) { mutableStateOf("md") }
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (req.batch) "导出整个对话" else "导出为文件") },
+        title = { Text("导出为文件") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
