@@ -2158,19 +2158,7 @@ fun ChatScreen(
         }
     }
 
-    // 系统分享接收：文本预填输入框（SKILL.md 内容则询问保存为技能），图片进待发图列表
-    LaunchedEffect(Unit) {
-        MainActivity.ShareInbound.imageUri?.let { uri ->
-            MainActivity.ShareInbound.imageUri = null
-            pendingImages = pendingImages + PendingImage(uri)
-        }
-        MainActivity.ShareInbound.text?.let { t ->
-            MainActivity.ShareInbound.text = null
-            // 疑似技能包：front-matter 开头且含 name: 字段（如从 SkillHub 网页分享来的 SKILL.md）
-            val looksLikeSkill = t.trimStart().startsWith("---") && t.contains(Regex("(?m)^name:\\s*\\S+"))
-            if (looksLikeSkill) skillOffer = t else input = t
-        }
-    }
+    // skillOffer 弹窗在下方：复制 Prompt 安装法（粘贴技能全文发送）与它共用
 
     if (skillOffer != null) {
         val body = skillOffer!!
@@ -2180,7 +2168,7 @@ fun ChatScreen(
             title = { Text("保存为技能？") },
             text = {
                 Text(
-                    "检测到分享内容像是技能包「$skillName」。保存后会出现在 Skill 库中，可随时开关使用；选择「仅粘贴」则原样放入输入框。"
+                    "检测到输入框内容像是技能包「$skillName」。保存后会出现在 Skill 库中，可随时开关使用；选择「仅粘贴」则原样留在输入框。"
                 )
             },
             confirmButton = {

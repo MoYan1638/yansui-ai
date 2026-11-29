@@ -1,7 +1,7 @@
 {
-  "version": "0.8.81",
-  "code": 117,
-  "notes": "新增「复制 Prompt」安装法：SkillHub 技能页复制 Prompt 粘贴到输入框发送即弹出保存确认；技能页附带安装教程。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.81/yansui-ai-0.8.81-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.81/yansui-ai-0.8.81-release.apk"
+  "version": "0.8.82",
+  "code": 118,
+  "notes": "移除系统分享接收（长网页分享会带入过多文字，不符合实际需求）；「复制 Prompt」技能安装法不受影响。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.82/yansui-ai-0.8.82-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.82/yansui-ai-0.8.82-release.apk"
 }

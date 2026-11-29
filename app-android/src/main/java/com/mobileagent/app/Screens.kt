@@ -1182,12 +1182,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "方法一 · 复制 Prompt（推荐）\n在 SkillHub 打开想装的技能详情页 → 点「复制 Prompt」→ 回到言岁AI，粘贴到聊天输入框 → 点发送 → 弹出「保存为技能」确认即可。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            "方法二 · 系统分享\n在网页复制技能全文后，用系统「分享」菜单选「言岁AI」，识别到技能包会直接询问保存。",
+                            "在 SkillHub 打开想装的技能详情页 → 点「复制 Prompt」→ 回到言岁AI，粘贴到聊天输入框 → 点发送 → 弹出「保存为技能」确认即可。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
