@@ -1,7 +1,7 @@
 {
-  "version": "0.8.59",
-  "code": 95,
-  "notes": "图片预览拆成独立胶囊，不再撑高输入框；支持一次选择多张图片（最多 9 张）一起发送。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.59/yansui-ai-0.8.59-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.59/yansui-ai-0.8.59-release.apk"
+  "version": "0.8.60",
+  "code": 96,
+  "notes": "修复键盘弹起时输入区与键盘间空白过大：键盘可见时取消底部导航栏的 86dp 预留，并收紧输入框与技能提示的间距。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.60/yansui-ai-0.8.60-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.60/yansui-ai-0.8.60-release.apk"
 }

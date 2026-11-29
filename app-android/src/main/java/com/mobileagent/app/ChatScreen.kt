@@ -50,7 +50,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -552,6 +555,7 @@ private fun ToolCard(item: ChatItem.Tool) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(
     engine: AgentEngine,
@@ -560,6 +564,11 @@ fun ChatScreen(
     onOpenSettings: () -> Unit = {},
 ) {
     val items = remember { mutableStateListOf<ChatItem>() }
+
+    // 键盘弹起时底部导航胶囊被键盘顶掉，navInset 不该再预留，
+    // 否则整个输入区会被多抬 86dp，和键盘之间空出一大截
+    val imeVisible = WindowInsets.isImeVisible
+    val inputBottomInset = if (imeVisible) 0.dp else bottomInset
 
     // 从显示流恢复完整对话（含历史话题分隔；手机杀后台/退出重开后记录仍在）
     val seenSize = remember { mutableStateOf(0) }
@@ -863,7 +872,7 @@ fun ChatScreen(
                 .layerBackdrop(backdrop)
                 // 输入条玻璃的采样层：底色必须入层，否则模糊到透明区，玻璃发灰
                 .background(appBackgroundBrush()),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 150.dp + bottomInset),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 150.dp + inputBottomInset),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (items.isEmpty()) {
@@ -1004,7 +1013,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(168.dp + bottomInset)
+                    .height(168.dp + inputBottomInset)
                     .background(
                         Brush.verticalGradient(
                             0.0f to Color.Transparent,
@@ -1021,8 +1030,8 @@ fun ChatScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, bottom = 8.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(start = 10.dp, end = 10.dp, bottom = 8.dp + inputBottomInset),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             // 待发送图片：独立胶囊，不再挤在输入框外壳里；多张缩略图横向排列，各自可删
             AnimatedVisibility(
