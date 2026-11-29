@@ -193,6 +193,12 @@
 - 改动：删「免费」徽章与 desc 里的「限时免费/永久免费」字样（GLM-5.1 desc→"智谱最新旗舰"，GLM-4.6V Flash desc→"智谱视觉版，轻快够用"）
 - 规则：**预设元数据（名字/描述/徽章）里不写价格和时效性承诺**——App 里的文案随版本固化，价格随时会变，写死必过期误导；免费与否让用户看平台页面。「低价」这类相对稳定档位可以留，「免费」这类绝对承诺不行
 
+## 2026-11-29 输入栏选图后溢出（v0.8.58）
+- 用户截图：选图后输入栏白框鼓成大椭圆，左侧缩略图/右侧✕像被挤出弧线外
+- 根因：输入栏玻璃 backdrop 的 shape 写死 Capsule()，胶囊半径=高度/2。平时只有一行输入框高度小正常；图片预览行/引用条把 Column 撑高后，Capsule 半径随高度膨胀，两端成大半圆把内容挤出去
+- 修复：shape 改为按状态选——pendingImageUri==null && quotedText==null 用 Capsule()（单行保留药丸形），否则 RoundedCornerShape(22.dp) 固定圆角不随高度变。fallback 分支本来就是固定圆角不用动
+- 规则：**Capsule/FullRound 形状别用在会动态变高的容器上**——半径跟着高度走，内容一多就鼓成椭圆溢出；多行场景用固定圆角 RoundedCornerShape，单行才用胶囊
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
