@@ -207,6 +207,13 @@
 - stripImagesFromHistory 改 mapNotNull 只取非空 text，避免多张图留下多个空行；fallback 文案改通用「（图片已看过）」
 - 规则：**扩展对外函数签名时新参数追加在末尾并用 ifEmpty{旧参数} 兜底**，能保住所有旧调用点不用改；异步任务回写列表 state 要按标识定位单项，别整体赋值
 
+## 2026-11-29 键盘弹起时输入区空白过大（v0.8.60）
+- 用户截图：键盘弹起后输入框/技能提示条离键盘一大截空白，中间露出消息文字
+- 根因：AppScaffold 给自定义玻璃导航栏固定预留 navInset=86dp，输入栏无脑 `bottom = 8.dp + bottomInset`；但键盘弹起时 GlassNavBar 被键盘顶掉不可见，86dp 却还在，把输入区又多抬了一截
+- 修复：ChatScreen 用 `WindowInsets.isImeVisible` 判断键盘，可见时 inputBottomInset=0.dp；输入栏 padding / LazyColumn contentPadding / 渐隐遮罩高度三处统一改用 inputBottomInset；两个气泡 spacedBy 6dp→3dp
+- 坑：`WindowInsets.isImeVisible` 是实验性 API，ChatScreen 必须加 `@OptIn(ExperimentalLayoutApi::class)` 并 import，否则编译报 "The API of this layout is experimental"
+- 规则：**给自定义底栏预留的 inset，键盘弹起时要归零**——imePadding 已把内容推到键盘上方，再叠加固定 navInset 会空出一大截；多个使用点要一起换，别只改输入栏
+
 ## 2026-11-28 自定义 API 持久化为可选供应商（v0.8.38）
 - 需求：自定义 API 保存后应成为可选供应商片，切走回来能回显，可删除；不能"一保存就找不到"
 - 实现：AgentEngine 新增 custom-providers.json（data/ 下），存 CustomProvider(name,baseUrl,model) 列表；Key 仍复用 keys.json 按 providerKeyOf(baseUrl) 加密存
