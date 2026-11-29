@@ -1,7 +1,7 @@
 {
-  "version": "0.8.57",
-  "code": 93,
-  "notes": "去掉模型预设里的「限时免费 / 永久免费」标注：价格是时效信息，写死会过期误导，实际价格以各平台页面为准。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.57/yansui-ai-0.8.57-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.57/yansui-ai-0.8.57-release.apk"
+  "version": "0.8.58",
+  "code": 94,
+  "notes": "修复输入栏选图后溢出：多行时玻璃胶囊圆弧随高度膨胀把内容挤出，改为固定圆角矩形，单行仍是胶囊。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.58/yansui-ai-0.8.58-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.58/yansui-ai-0.8.58-release.apk"
 }

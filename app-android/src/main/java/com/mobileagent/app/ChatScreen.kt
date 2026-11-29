@@ -1017,7 +1017,12 @@ fun ChatScreen(
                         if (realGlass) {
                             Modifier.drawBackdrop(
                                 backdrop = backdrop,
-                                shape = { Capsule() },
+                                // 单行用胶囊；有图片预览/引用条时框被撑高，胶囊圆弧会随高度膨胀把内容挤出弧线，
+                                // 改用固定圆角矩形，圆角不随高度变大
+                                shape = {
+                                    if (pendingImageUri == null && quotedText == null) Capsule()
+                                    else RoundedCornerShape(22.dp)
+                                },
                                 effects = {
                                     vibrancy()
                                     blur(14.dp.toPx())
