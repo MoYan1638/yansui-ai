@@ -137,6 +137,67 @@ object ModelPresets {
             desc = "聚合平台视觉模型，一个 Key 直接看图", window = "32K",
             badges = listOf("聚合", "看图"), vision = true
         ),
+        // ——— 新增：各家当前主力 / 高性价比型号，沿用同厂商已存的 Key ———
+        ModelPreset(
+            provider = "deepseek", name = "DeepSeek-V4 Flash",
+            baseUrl = "https://api.deepseek.com/v1", model = "deepseek-v4-flash",
+            desc = "新一代旗舰，比 V3 更快更便宜", window = "128K",
+            badges = listOf("新", "低价")
+        ),
+        ModelPreset(
+            provider = "zhipu", name = "GLM-5.1",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-5.1",
+            desc = "智谱最新旗舰，限时免费", window = "128K",
+            badges = listOf("新", "免费")
+        ),
+        ModelPreset(
+            provider = "zhipu", name = "GLM-4.7",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.7",
+            desc = "日常够用，性价比高", window = "128K",
+            badges = listOf("低价")
+        ),
+        ModelPreset(
+            provider = "qwen", name = "通义千问 Flash",
+            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen3.8-flash",
+            desc = "响应快、延迟低，适合闲聊", window = "256K",
+            badges = listOf("快", "低价")
+        ),
+        ModelPreset(
+            provider = "minimax", name = "MiniMax-M3",
+            baseUrl = "https://api.minimaxi.com/v1", model = "MiniMax-M3",
+            desc = "百万字超长上下文，读长文档", window = "1M",
+            badges = listOf("长上下文")
+        ),
+        ModelPreset(
+            provider = "deepseek", name = "DeepSeek 看图",
+            baseUrl = "https://api.deepseek.com/v1", model = "deepseek-v4-flash-vision-exp",
+            desc = "DeepSeek 视觉版，截图文档都能读", window = "128K",
+            badges = listOf("新", "看图"), vision = true
+        ),
+        ModelPreset(
+            provider = "zhipu", name = "GLM-4.6V Flash 看图",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4", model = "glm-4.6v-flash",
+            desc = "智谱视觉版，永久免费", window = "128K",
+            badges = listOf("免费", "看图"), vision = true
+        ),
+        ModelPreset(
+            provider = "qwen", name = "通义 VL Flash 看图",
+            baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1", model = "qwen3-vl-flash",
+            desc = "阿里新一代视觉，快且稳", window = "256K",
+            badges = listOf("新", "看图"), vision = true
+        ),
+        ModelPreset(
+            provider = "moonshot", name = "Kimi K2.7 看图",
+            baseUrl = "https://api.moonshot.cn/v1", model = "kimi-k2.7-code",
+            desc = "看图写代码都强，长上下文", window = "256K",
+            badges = listOf("看图", "长上下文"), vision = true
+        ),
+        ModelPreset(
+            provider = "siliconflow", name = "硅基流动 · Qwen3-VL",
+            baseUrl = "https://api.siliconflow.cn/v1", model = "Qwen/Qwen3-VL-8B-Instruct",
+            desc = "聚合平台视觉，轻量省额度", window = "32K",
+            badges = listOf("聚合", "看图"), vision = true
+        ),
     )
 
     /** 顶栏展示名：命中预设用预设名；否则在自定义供应商里按模型名找自定义片名；都没有就原样显示模型 id */
