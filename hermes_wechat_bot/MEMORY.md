@@ -542,3 +542,8 @@
 - 卡片溢出：长技能名 + 类别/自定义 chips + Switch 挤爆一行。两个修法都可复用：①标题 Text 加 `Modifier.weight(1f, fill = false)`——占满剩余空间且过长换行（fill=false 保持自然宽度）；②横排 chips 换 `FlowRow`（ExperimentalLayoutApi）窄屏自动换行
 - 删除技能：AgentEngine.deleteSkill——Files.walk 逆序递归删目录 + 清 disabledSkills 开关状态 + refreshSkills；内置技能（builtinSkills）硬拒绝；UI 用 combinedClickable 长按卡片弹 AppDialog。注意 combinedClickable 需要 ExperimentalFoundationApi 和 interactionSource/indication=null（避免涟漪叠 Surface 边框怪异）
 - 小坑：Screens.kt 里 MutableInteractionSource 之前一直用全限定名，新建代码写短名忘了补 import
+
+## 2026-11-30 v0.8.97 内置技能不可删除（用户纠偏）
+- 用户原话「内置的love-companion不可删除」是**要求保护**，我上一轮理解成了"要能删内置"，已经动手做了 deleted_builtins 名单+恢复机制，被用户打断纠偏，全部撤回
+- 教训：**简短中文陈述句歧义大**（陈述现状 vs 提需求），拿不准先问一句再动手，别按自己猜测直接改一版
+- 定稿行为：内置技能（assets/skills 随 APK 提取、每次启动覆盖）不可删；长按内置卡片 Toast「内置技能不可删除，如不需要在卡片上关闭开关即可」——之前是弹删除确认框但 deleteSkill 返回 false 静默失败，用户困惑。**入口存在但操作必然失败时，宁可把入口对这类对象禁用/提示**
