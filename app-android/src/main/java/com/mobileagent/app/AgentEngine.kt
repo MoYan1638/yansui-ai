@@ -899,10 +899,10 @@ class AgentEngine(
         saveSkillState()
     }
 
-    /** 删除已安装技能（含整个技能目录）；内置技能不允许删，任务执行中拒绝 */
+    /** 删除已安装技能（含整个技能目录）；内置技能不可删（返回 false），任务执行中拒绝 */
     fun deleteSkill(name: String): Boolean {
         if (busy.get()) return false
-        if (name in builtinSkills) return false
+        if (name in builtinSkills) return false // 内置随 APK 提取，删除会被启动覆盖回来；明确不可删
         val dir = skillsDir.resolve(name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_"))
         if (!java.nio.file.Files.exists(dir)) return false
         val ok = runCatching {

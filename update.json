@@ -1,7 +1,7 @@
 {
-  "version": "0.8.96",
-  "code": 132,
-  "notes": "Skill 库三项修复：① zip 导入的技能描述解析不出（YAML 多行块 |- 没处理，SkillHub zip 常用这种格式），现在能正确提取；② 技能卡片组件溢出：长技能名不再把标签和开关挤出卡片（过长自动换行），工具授权 chips 窄屏自动换行；③ 新增删除技能：长按技能卡片弹确认框即可删除（含附加文件，内置技能不可删）。教程里补充了 zip 导入与长按删除说明。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.96/yansui-ai-0.8.96-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.96/yansui-ai-0.8.96-release.apk"
+  "version": "0.8.97",
+  "code": 133,
+  "notes": "按你的要求，内置技能（如 love-companion）改为不可删除：长按内置技能卡片会提示「内置技能不可删除，不需要时关闭开关即可」，不再弹删除确认框。自定义与 zip 导入的技能照常可长按删除。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.97/yansui-ai-0.8.97-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.97/yansui-ai-0.8.97-release.apk"
 }

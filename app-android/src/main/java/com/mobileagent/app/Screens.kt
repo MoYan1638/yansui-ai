@@ -1316,11 +1316,19 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     Column(
                         Modifier
                             .padding(14.dp)
-                            // 长按卡片删除已装技能（内置技能不可删，弹确认后执行）
+                            // 长按卡片删除已装技能；内置技能（含 love-companion）不可删，直接提示
                             .combinedClickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                onLongClick = { deleteSkillTarget = skill },
+                                onLongClick = {
+                                    if (skill.name in engine.builtinSkills) {
+                                        android.widget.Toast.makeText(
+                                            skCtx, "内置技能不可删除，如不需要在卡片上关闭开关即可", android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        deleteSkillTarget = skill
+                                    }
+                                },
                                 onClick = {}
                             )
                     ) {
