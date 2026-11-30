@@ -1,7 +1,7 @@
 {
-  "version": "0.8.91",
-  "code": 127,
-  "notes": "修输入栏玻璃被附件抽屉撑爆的问题：抽屉之前放在输入胶囊玻璃内部，一打开胶囊就被撑成一大团玻璃、把输入栏整个吞掉。现在抽屉移到胶囊外，作为独立浮起小卡片，输入栏玻璃恢复正常大小。含 0.8.90 全部修复（收键盘不跳变、点＋自动收键盘、点外部关抽屉）。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.91/yansui-ai-0.8.91-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.91/yansui-ai-0.8.91-release.apk"
+  "version": "0.8.92",
+  "code": 128,
+  "notes": "按你的偏好调整：键盘开着点「＋」不再自动收起输入法，抽屉直接浮在输入栏上方，选完图片/文件继续打字不用重新弹键盘。含 0.8.91 全部修复（抽屉与输入栏玻璃解耦、收键盘不跳变、点外部关抽屉）。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.92/yansui-ai-0.8.92-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.92/yansui-ai-0.8.92-release.apk"
 }

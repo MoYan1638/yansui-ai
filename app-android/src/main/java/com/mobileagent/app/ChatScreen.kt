@@ -2178,25 +2178,8 @@ fun ChatScreen(
                     }
                     // 附加「＋」抽屉：仍走内联布局（跟输入条一起被 imePadding 平滑推拉，收键盘不跳变），
                     // 但视觉做成独立浮起的小卡片：靠左、受限宽度、与输入栏留空隙，回到"弹窗抽屉"观感。
-                    // 点「＋」要顺手把输入法收起来：只调 keyboard.hide() 不够——
-                    // 输入框仍持有焦点，下一帧又会把键盘顶回来（真机 0.8.89/0.8.90 复现）。
-                    // 所以先 force 清焦点，等一帧再收键盘；再兜一层 insetsController 直接关 IME。
-                    LaunchedEffect(attachOpen) {
-                        if (attachOpen) {
-                            focusManager.clearFocus(force = true)
-                            withFrameNanos { }
-                            keyboard?.hide()
-                            // 再兜一层：直接让 Activity 的 insetsController 关 IME。
-                            // basicTextField 收完焦点后 Compose 偶尔仍会把键盘顶回来，这层是保险。
-                            kotlinx.coroutines.delay(80)
-                            (ctxRef as? android.app.Activity)?.let {
-                                runCatching {
-                                    androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView)
-                                        .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
-                                }
-                            }
-                        }
-                    }
+                    // 点「＋」保留输入法：用户偏好键盘开着直接选附件，这里不再清焦点/收键盘。
+                    // 抽屉跟着输入条一起被键盘顶起，浮在输入栏上方。
                     Row(
                         modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
