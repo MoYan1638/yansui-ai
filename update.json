@@ -1,7 +1,7 @@
 {
-  "version": "0.8.89",
-  "code": 125,
-  "notes": "修复 SkillHub 装技能报「工具执行异常」：SkillHub 的安装提示词是「帮我下载并安装这个SKILL:<zip链接>」而非技能全文，之前漏给模型自己下载解压、二进制读不了就报错。现在 App 直接接管：识别安装提示词 → 下载 zip → 解压提取 SKILL.md（含附加文件）→ 装进 Skill 库。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.89/yansui-ai-0.8.89-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.89/yansui-ai-0.8.89-release.apk"
+  "version": "0.8.90",
+  "code": 126,
+  "notes": "真机联调修复输入栏三处问题：①收键盘瞬间输入条掉进导航栏再弹回（改为随键盘动画同曲线抬升，不再两套动画打架）；②键盘开着点「＋」输入法不自动收回（先强制清焦点再收，另加 insetsController 兜底）；③附件抽屉支持点外部任意处关闭。另：应用内检查更新已恢复正常。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.90/yansui-ai-0.8.90-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.90/yansui-ai-0.8.90-release.apk"
 }
