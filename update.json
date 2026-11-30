@@ -1,7 +1,7 @@
 {
-  "version": "0.8.97",
-  "code": 133,
-  "notes": "按你的要求，内置技能（如 love-companion）改为不可删除：长按内置技能卡片会提示「内置技能不可删除，不需要时关闭开关即可」，不再弹删除确认框。自定义与 zip 导入的技能照常可长按删除。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.97/yansui-ai-0.8.97-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.97/yansui-ai-0.8.97-release.apk"
+  "version": "0.8.98",
+  "code": 134,
+  "notes": "第三方技能自动适配移动端：SkillHub 等技能多为桌面环境（bash、node/python、桌面路径、GUI 浏览器）编写，直接用会"照着做但做不了"。现在注入模型前会自动分析技能正文，命中桌面特征（node/python 脚本、npm 装依赖、git 操作、C:// /Users/ 等路径）就逐条追加适配说明，映射到手机真实能力（run_command/Shizuku、fetch_url、沙箱文件），不改技能原文件；内置技能不受影响。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.98/yansui-ai-0.8.98-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.98/yansui-ai-0.8.98-release.apk"
 }

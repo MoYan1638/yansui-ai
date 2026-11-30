@@ -292,7 +292,10 @@ class AgentEngine(
                 onToolStart = { name, args -> onToolStart(name, args) },
                 workspaceRoot = root,                       // 技能正文按需读取
                 memoryFile = memoryDir.resolve("memory.md"), // 记忆索引注入
-                persona = persona().takeIf { it.isNotBlank() } // 用户自定义人设注入
+                persona = persona().takeIf { it.isNotBlank() }, // 用户自定义人设注入
+                // 移动端技能自动适配：第三方技能（SkillHub zip / 自定义）注入前按正文特征附适配说明
+                mobileAdapt = true,
+                builtinSkillNames = builtinSkills
             )
             val imageUrls = imageBase64s.ifEmpty { imageBase64?.let { listOf(it) } ?: emptyList() }
                 .filter { it.isNotBlank() }

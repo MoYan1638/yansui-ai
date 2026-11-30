@@ -25,6 +25,8 @@ class AgentLoop(
     private val workspaceRoot: Path? = null, // 技能正文按需读取：算相对路径给 read_file
     private val memoryFile: Path? = null,    // 长期记忆文件：注入相关条目索引
     private val persona: String? = null,     // 用户自定义人设（WorkBuddy 式可编辑，注入系统提示词开头）
+    private val mobileAdapt: Boolean = false,          // 移动端开启：第三方技能注入前自动附适配说明（SkillAdapter）
+    private val builtinSkillNames: Set<String> = emptySet() // 内置技能已适配移动端，不重复加注释
 ) {
 
     companion object {
@@ -83,6 +85,7 @@ class AgentLoop(
         if (skills.isEmpty()) return ""
         val sb = StringBuilder("\n## 已加载技能\n")
         val needRead = mutableListOf<Skill>()
+        var injectedThirdParty = false // 本轮是否注入了第三方技能：是则在技能区末尾附全局移动端适配说明
         for (skill in skills) {
             val gated = skill.body.startsWith(GATE_MARK)
             if (gated) {
@@ -91,6 +94,7 @@ class AgentLoop(
                 continue
             }
             val related = bigramScore(userInput, skill.name + " " + skill.description) >= 0.04
+            val thirdParty = mobileAdapt && skill.name !in builtinSkillNames
             if (skill.body.length <= SKILL_INLINE_LIMIT || related) {
                 sb.append("\n### 技能：${skill.name}\n")
                 val body = if (skill.body.length > SKILL_BODY_LIMIT)
@@ -101,7 +105,13 @@ class AgentLoop(
                 sb.append("\n### 技能：${skill.name}（摘要，正文未注入）\n${skill.description}\n")
                 if (workspaceRoot != null) needRead.add(skill)
             }
+            // 第三方技能注入前自动适配：正文特征命中才给对应条目（桌面脚本/路径/git 等逐条映射到移动能力）
+            if (thirdParty) {
+                injectedThirdParty = true
+                SkillAdapter.notesFor(skill)?.let { sb.append(it).append("\n") }
+            }
         }
+        if (injectedThirdParty) sb.append("\n").append(SkillAdapter.globalNote()).append("\n")
         if (needRead.isNotEmpty() && workspaceRoot != null) {
             sb.append("\n若任务与上述带「摘要」标记的技能相关，先用 read_file 读取其 SKILL.md 获取完整指令再行动：\n")
             for (skill in needRead) {
