@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -1195,6 +1196,51 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 modifier = Modifier
                     .clickable { showTutor = true }
                     .padding(vertical = 4.dp)
+            )
+        }
+        // 本地 zip 导入：SkillHub 下载的 zip / 别处拿到的技能包，不走聊天 Prompt 直接装
+        val zipScope = rememberCoroutineScope()
+        var zipMsg by remember { mutableStateOf<String?>(null) }
+        val zipLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.GetContent()
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            zipScope.launch {
+                zipMsg = runCatching {
+                    val bytes = skCtx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                    val fallback = (uri.lastPathSegment ?: "").substringAfterLast('/').removeSuffix(".zip")
+                    engine.installSkillZipBytes(bytes, fallback).getOrElse { e -> e.message ?: "安装失败" }
+                }.getOrElse { e -> "读取文件失败：${e.message}" }
+                skills = engine.skills
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Archive,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "从 zip 导入技能包（本地文件）",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable { zipLauncher.launch("*/*") }
+                    .padding(vertical = 4.dp)
+            )
+        }
+        zipMsg?.let { msg ->
+            Text(
+                msg,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (msg.contains("已安装")) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
             )
         }
         if (showTutor) {

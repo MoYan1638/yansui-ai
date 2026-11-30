@@ -2047,7 +2047,8 @@ fun ChatScreen(
                                 if (realGlass) {
                                     Modifier.drawBackdrop(
                                         backdrop = backdrop,
-                                        shape = { RoundedCornerShape(UiRadius.Large) },
+                                        // 与输入栏玻璃完全同参数（shape/effects/surface），观感统一
+                                        shape = { RoundedCornerShape(22.dp) },
                                         effects = {
                                             vibrancy()
                                             blur(14.dp.toPx())
@@ -2061,7 +2062,7 @@ fun ChatScreen(
                                         }
                                     )
                                 } else {
-                                    Modifier.glass(shape = RoundedCornerShape(UiRadius.Large), elevation = 14.dp)
+                                    Modifier.glass(shape = RoundedCornerShape(22.dp), elevation = 16.dp)
                                 }
                             )
                     ) {

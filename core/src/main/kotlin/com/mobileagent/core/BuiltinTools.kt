@@ -151,7 +151,7 @@ class BuiltinTools(
         },
         object : Tool {
             override val name = "run_command"
-            override val description = "在工作区内执行一条命令行命令（敏感操作，会先请求用户确认）"
+            override val description = "在工作区内执行一条命令行命令（敏感操作，会先请求用户确认）；移动端经 Shizuku 执行，工作目录为 /sdcard，只能访问 shell 用户可读的路径（不要用 App 私有目录里的相对路径）"
             override val usage = "敏感操作：调用后用户会看到确认弹窗，被拒绝就换方法，不要反复重试同一命令"
             override val parameters = """{"type":"object","properties":{"command":{"type":"string","description":"要执行的命令"}},"required":["command"]}"""
             override fun execute(args: JsonObject): String {

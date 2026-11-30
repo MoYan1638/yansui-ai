@@ -193,9 +193,17 @@ class AgentEngine(
         } finally {
             conn.disconnect()
         }
-        // zip 魔数 PK\x03\x04：不是 zip 就明确告知（常见于链接失效返回网页/错误页）
+        installSkillZipBytes(bytes, url.substringAfterLast('/').ifBlank { null }).getOrThrow()
+    }
+
+    /**
+     * 从本地 zip 字节安装技能（Skill 库「导入 zip」入口 / URL 安装共用解压逻辑）。
+     * fallbackName：zip 里 front-matter 没有 name/slug 时用的兜底名。
+     */
+    fun installSkillZipBytes(bytes: ByteArray, fallbackName: String?): Result<String> = runCatching {
+        // zip 魔数 PK\x03\x04：不是 zip 就明确告知（常见于选错文件/链接失效）
         if (bytes.size < 4 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte())
-            throw IllegalStateException("下载内容不是 zip 技能包（${bytes.size} 字节，可能是网页或错误页）")
+            throw IllegalStateException("所选文件不是 zip 技能包（${bytes.size} 字节）")
         // 解压：找最浅层的 SKILL.md 作为主文件，其余文件保留相对路径
         var skillMd: String? = null
         var skillMdDepth = Int.MAX_VALUE
@@ -218,11 +226,11 @@ class AgentEngine(
             }
         }
         val body = skillMd ?: throw IllegalStateException("压缩包里没有 SKILL.md，无法作为技能安装")
-        // front-matter 字段：老格式用 name:，SkillHub 新格式常用 slug:（没有则退回 URL 末段）
+        // front-matter 字段：老格式用 name:，SkillHub 新格式常用 slug:（没有则退回调用方给的兜底名）
         fun fmField(key: String) = Regex("(?m)^$key:\\s*(.+)$").find(body)
             ?.groupValues?.get(1)?.trim()?.trim('"', '\'')?.take(40)
         val name = fmField("name") ?: fmField("slug")
-            ?: url.substringAfterLast('/').ifBlank { "skill_${System.currentTimeMillis()}" }
+            ?: fallbackName?.ifBlank { null } ?: "skill_${System.currentTimeMillis()}"
         val dirName = name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_")
         val dir = skillsDir.resolve(dirName)
         Files.createDirectories(dir)
@@ -266,7 +274,9 @@ class AgentEngine(
         try {
             val active = skills.filter { it.name !in disabledSkills } // 关闭的技能不注入
             val commandRunner: ((String) -> String)? =
-                if (ShizukuGate.granted()) { cmd -> ShizukuGate.run(cmd, root.toString()) } else null
+                // Shizuku 已授权则可用；注意 ShizukuGate.run 内部固定用 /sdcard 作工作目录
+                // （shell 用户无权进 App 私有目录，传 root 会在已授权时也抛权限异常）
+                if (ShizukuGate.granted()) { cmd -> ShizukuGate.run(cmd, null) } else null
             val tools = BuiltinTools(
                 workspaceRoot = root,
                 memoryDir = memoryDir,
