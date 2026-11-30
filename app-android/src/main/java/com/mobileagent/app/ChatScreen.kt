@@ -128,6 +128,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.scrollBy
@@ -1154,7 +1155,7 @@ fun ChatScreen(
     // 输入条先掉进导航栏再弹回来（真机 0.8.89 复现）。
     // 所以不再用「布尔 + 补间」，而是拿实时 IME 高度算：input = max(navInset - ime, 0)，
     // 总占位 = imePadding + input = max(ime, navInset)，与键盘动画严格同曲线、单调不回落。
-    // 附加「＋」抽屉开关：提升到这一层，消息区才能盖一层"点外部关闭"的透明遮罩
+    // 附加「＋」抽屉开关：提升到这一层，消息区才能在单击时收起抽屉（不拦滚动）
     var attachOpen by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
@@ -1682,7 +1683,11 @@ fun ChatScreen(
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
                 // 输入条玻璃的采样层：底色必须入层，否则模糊到透明区，玻璃发灰
-                .background(appBackgroundBrush()),
+                .background(appBackgroundBrush())
+                // 抽屉开着时单击收起抽屉；detectTapGestures 不拦拖动，聊天记录照常滚动
+                .pointerInput(attachOpen) {
+                    if (attachOpen) detectTapGestures { attachOpen = false }
+                },
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 150.dp + inputBottomInset),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1864,17 +1869,8 @@ fun ChatScreen(
             )
         }
 
-        // 抽屉开着时，点消息区任意处收起：符合"弹窗抽屉"直觉，且不依赖 Popup 以免收键盘跳变
-        if (attachOpen) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { attachOpen = false }
-            )
-        }
+        // 抽屉开着时点消息区任意处收起：直接在 LazyColumn 上监听单击，
+        // 不能盖透明遮罩（遮罩会把整个消息区盖成 hit 目标，滚动全被吃掉，真机反馈）
 
         // 输入栏：悬浮柔光玻璃胶囊（原型：input-chip + 方形 accent 发送键）
         Column(
