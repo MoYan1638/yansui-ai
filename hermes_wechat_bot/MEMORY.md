@@ -523,3 +523,10 @@
 - 正解：askConfirm 加 responded 标志，超时走 onConfirmExpired 回调 → ChatScreen 撤掉 pendingConfirm 弹窗 + 把 pending 卡片标「确认超时（120 秒未响应）」；BuiltinTools 拒绝文案补「或 120 秒未确认超时」
 - 通用教训：**后台超时与前台弹窗必须联动**——任何"阻塞等待用户输入"的设计都要考虑超时后 UI 状态回收，否则用户晚来的输入永远落空且无解释
 - 顺带：0.8.92 用户偏好反转（键盘开着点＋保留输入法，之前要求自动收起），说明交互偏好要跟单次反馈灵活调整，别当"明确不做"写死
+
+## 2026-11-30 v0.8.94 Shizuku「已授权仍异常」真根因 + zip 导入
+- Shizuku 已授权但 run_command 依旧失败：真机 `adb shell ls /data/user/0/com.yansui.app/files` → Permission denied。根因：Shizuku 以 shell(uid 2000) 执行，**shell 无权访问 App 私有目录**，而 ShizukuGate.run 一直把工作区 root（files 目录）当 workdir 传给 newProcess → 授权无关，必炸。正解：workdir 固定 /sdcard；工具描述里告诉模型只能用 shell 可读路径
+- 通用教训：**跨 uid 执行通道（Shizuku/adb shell/su）不能假设拥有 App 的私有目录权限**；同类坑会出现在 any process 工作目录、文件工具与命令工具混合用时
+- 技能安装逻辑抽成 installSkillZipBytes(bytes, fallback)（URL 下载版只做 HTTP + 魔数校验再委托），Skill 库加「从 zip 导入」入口（GetContent + coroutineScope），同一套 zip slip 防护
+- 图标坑：material-icons-extended 仍需逐个 import（androidx.compose.material.icons.filled.X），只引包不 import 会 Unresolved reference；FolderZip 不存在用 Archive 代替
+- git push 仍被 502/分叉挡，本地又攒提交；release 与 update.json 照旧走 API 通道
