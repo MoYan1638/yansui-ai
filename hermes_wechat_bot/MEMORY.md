@@ -517,3 +517,9 @@
 - 教训：v0.8.87/0.8.90 反复调抽屉观感却没动它的**层级位置**——视觉问题先查"玻璃画在哪层"，内容在玻璃容器里就注定跟着膨胀，改 padding/宽度都是白调
 - 正解：抽屉移出玻璃胶囊，作为外层输入 Column 的兄弟节点（独立 drawBackdrop 小卡片），输入胶囊恢复单行 Capsule
 - adb 真机安装无需唤醒前台：install 静默生效，不打断用户当前应用；装完用 dumpsys package 查 versionName 确认
+
+## 2026-11-30 v0.8.93 授权弹窗「没同意就先失败、同意了还是失败」
+- 根因：askConfirm 用 CountDownLatch.await(120s) 阻塞等用户点弹窗，超时后台已按拒绝处理、onToolCall 把卡片标失败；但 pendingConfirm 弹窗**没有超时联动**，还挂在屏幕上——用户几分钟后点「同意」，countDown 落在已超时的 latch 上无效，观感就是"没同意先失败，同意了还失败"
+- 正解：askConfirm 加 responded 标志，超时走 onConfirmExpired 回调 → ChatScreen 撤掉 pendingConfirm 弹窗 + 把 pending 卡片标「确认超时（120 秒未响应）」；BuiltinTools 拒绝文案补「或 120 秒未确认超时」
+- 通用教训：**后台超时与前台弹窗必须联动**——任何"阻塞等待用户输入"的设计都要考虑超时后 UI 状态回收，否则用户晚来的输入永远落空且无解释
+- 顺带：0.8.92 用户偏好反转（键盘开着点＋保留输入法，之前要求自动收起），说明交互偏好要跟单次反馈灵活调整，别当"明确不做"写死
