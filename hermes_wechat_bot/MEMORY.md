@@ -467,3 +467,15 @@
 - 解法：**保留内联布局**（不跳变、不遮挡输入）但视觉独立化——去掉 fillMaxWidth，改 `.width(190.dp)` 靠左 + `padding(start12/end12/top6/bottom12)` 与输入栏留空隙，圆角 UiRadius.Large + 浮起；材质仍 drawBackdrop 玻璃与输入栏一致
 - 教训：这种"＋小抽屉"要同时满足 ①独立弹窗观感 ②不遮挡输入 ③收键盘不跳变——独立 Popup 满足①但坏③，内联满足②③但坏①；折中=内联布局 + 独立卡片视觉
 - 本轮无真机在线跳过冒烟（如实标注）；git push 遇代理 502（CONNECT tunnel / schannel），本地已提交 dfa3cc6、远程 main 落后，等代理恢复补推不反复重试；release 已发 v0.8.87
+
+## 2026-11-30 应用内检查更新停留在旧版本（gh api 绕过 push）
+- 现象：官网（读 Releases API）显示 0.8.87，应用内检查更新还显示 0.8.86
+- 根因：应用内更新读仓库 main 根目录 update.json（AppUpdater.kt：UPDATE_RAW raw.githubusercontent.com + UPDATE_MIRROR gh-proxy 双通道，无本地缓存，实时拉）；v0.8.87 的 git push 撞 502 失败 → 远程 update.json 还是 0.8.86；官网读 Releases API 不受 git push 影响，所以正常
+- **workaround（git push 502 但 gh api 通道可用时）**：用 gh api 直接改远程单文件绕过 push——
+  1. `gh api repos/{owner}/{repo}/contents/update.json --jq '.sha'` 拿当前 blob sha
+  2. python 把本地 update.json 读成 base64，构造 `{message, content(b64), sha}` 写到**项目目录**（不能写 /tmp，gh 按 Windows 路径解析找不到）
+  3. `gh api -X PUT repos/{owner}/{repo}/contents/update.json --input payload.json --jq '.commit.sha'`
+  4. 验证：`gh api ... --jq '.content | @base64d | fromjson | .version'`
+- curl 从本环境访问 raw.githubusercontent.com 不通（代理），但 gh api 与 raw 读同一仓库文件，PUT 后 raw 自动同步；用户手机端能访问 raw，重进一次检查更新即可（CDN 可能几分钟缓存）
+- **副作用（待处理）**：gh api PUT 生成远程新 commit 2921856，本地有 dfa3cc6/6b4a931 未推，与远程在 795d3e4 处分叉；等代理恢复需 `git fetch` + `git rebase origin/main`（dfa3cc6 的 update.json 改动与 2921856 内容相同，rebase 应自动合并）+ `git push`，不要直接 push（non-fast-forward）
+- 教训：凡「应用内检查更新/官网']} 依赖的远程文件，发版时若 git push 失败，必须用 gh api 单独把 update.json 也更新，否则应用内版本滞后于官网/release
