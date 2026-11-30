@@ -100,10 +100,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -922,6 +924,26 @@ private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+}
+
+/** 附加抽屉行：图标 + 文案，占满整行可点 */
+@Composable
+private fun AttachDrawerRow(icon: String, label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, fontSize = 15.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            label,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -2031,35 +2053,51 @@ fun ChatScreen(
                         modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                    // 发图按钮：系统相册/文件选择器（SAF，免权限）
-                    Surface(
-                        onClick = { imagePicker.launch("image/*") },
-                        enabled = !running,
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
-                        Text(
-                            "📷",
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                        )
-                    }
-                    // 附件按钮：文本类文件（≤200KB）随消息发出，模型直接读全文
-                    Surface(
-                        onClick = { filePicker.launch("*/*") },
-                        enabled = !running,
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.padding(end = 4.dp)
-                    ) {
-                        Text(
-                            "📄",
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                        )
+                    // 附加「＋」：点开贴按钮向上弹的小抽屉（界面内浮层，非全屏弹窗），聚合发图/发文件两个入口
+                    var attachOpen by remember { mutableStateOf(false) }
+                    val attachDensity = LocalDensity.current
+                    Box {
+                        Surface(
+                            onClick = { attachOpen = !attachOpen },
+                            enabled = !running,
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.padding(end = 4.dp)
+                        ) {
+                            Text(
+                                "＋",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
+                        if (attachOpen) {
+                            Popup(
+                                alignment = Alignment.BottomStart,
+                                offset = with(attachDensity) { IntOffset(0, (-6).dp.roundToPx()) },
+                                onDismissRequest = { attachOpen = false },
+                                properties = PopupProperties(focusable = true)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    shadowElevation = 6.dp
+                                ) {
+                                    Column(Modifier.width(150.dp).padding(vertical = 4.dp)) {
+                                        AttachDrawerRow("📷", "发送图片") {
+                                            attachOpen = false
+                                            imagePicker.launch("image/*")
+                                        }
+                                        AttachDrawerRow("📄", "发送文件") {
+                                            attachOpen = false
+                                            filePicker.launch("*/*")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     BasicTextField(
                         value = input,
