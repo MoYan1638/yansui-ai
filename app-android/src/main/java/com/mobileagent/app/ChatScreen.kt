@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import com.mobileagent.core.WebReader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -1446,15 +1447,18 @@ fun ChatScreen(
         }
         val imgs = pendingImages
         val files = pendingFiles
+        val links = WebReader.extractUrls(text)
         val hasImage = imgs.isNotEmpty()
         val hasFile = files.isNotEmpty()
+        val hasLink = links.isNotEmpty()
         if ((text.isEmpty() && !hasImage && !hasFile) || running) return
         if (currentModel == null) { showPicker = true; return } // 未连接模型：先把选模型弹层弹出来
         val quote = quotedText?.trim()?.takeIf { it.isNotBlank() }
         val imgTag = if (imgs.size > 1) "[图片×${imgs.size}]" else "[图片]"
         val fileTag = if (files.size > 1) "[文件×${files.size}]" else if (files.isNotEmpty()) "[文件] ${files[0].name}" else ""
-        // 气泡显示：附件名/图片数 + 用户文字；附件全文不进气泡（太长），只随 prompt 发给模型
-        val tags = listOfNotNull(imgTag.takeIf { hasImage }, fileTag.takeIf { hasFile })
+        val linkTag = if (links.size > 1) "[链接×${links.size}]" else "[链接]"
+        // 气泡显示：附件名/图片数/链接数 + 用户文字；附件全文不进气泡（太长），只随 prompt 发给模型
+        val tags = listOfNotNull(imgTag.takeIf { hasImage }, fileTag.takeIf { hasFile }, linkTag.takeIf { hasLink })
         val displayText = when {
             text.isNotEmpty() -> (tags + text).joinToString(" ")
             tags.isNotEmpty() -> tags.joinToString(" ")
@@ -1467,7 +1471,8 @@ fun ChatScreen(
             else "（引用上文：${quote.take(500)}）\n\n${baseText}"
         // 附件全文拼在 prompt 尾部，用围栏包住防格式冲突；模型读完按用户指令处理
         val fileBlock = files.joinToString("\n\n") { f -> "【附件文件：${f.name}】\n<file>\n${f.content}\n</file>" }
-        val fullPrompt = if (hasFile) "$prompt\n\n以下是随消息附上的文件内容：\n$fileBlock" else prompt
+        val basePrompt = if (hasFile) "$prompt\n\n以下是随消息附上的文件内容：\n$fileBlock" else prompt
+        // 链接正文在后台线程抓取后拼到 basePrompt 尾部（见下方 Thread），主线程不阻塞
         input = ""
         quotedText = null
         // 已解码出的缩略图立刻落盘：气泡显示 + 会话流持久（重启后历史里图仍在）
@@ -1483,7 +1488,7 @@ fun ChatScreen(
         val userItemIdx = items.lastIndex
         engine.beginTurn(displayText, quote, imageFiles) // 用户消息先入显示流，工具卡片随后按序追加（重启后可回看）
         // 重新生成只支持纯文本轮：带图轮的 base64 回完已被剥离，重发会缺图
-        lastTurnPrompt = if (imgs.isEmpty()) fullPrompt else null
+        // （链接正文在后台抓取后回填 lastTurnPrompt，见下方 Thread）
         Thread {
             // 图片压缩放发送线程：主线程只管 UI；解码失败的那张自动跳过
             val imgB64s = imgs.mapNotNull { imageToBase64(ctxRef, it.uri) }
@@ -1515,7 +1520,24 @@ fun ChatScreen(
                 // 全部图都解不出来（云图占位/格式不支持）：明说，不让用户以为图发出去了
                 main.post { items += ChatItem.Agent("⚠ 附带的图片没能读取（可能是云相册原图未下载到本机），本次只发送了文字。可先在相册里打开该图再重试。") }
             }
-            launchTurn(fullPrompt, imgB64s)
+            // 链接正文：后台抓取（不阻塞主线程），与文件附件同样拼在 prompt 尾部
+            var finalPrompt = basePrompt
+            if (hasLink) {
+                var ok = 0
+                val linkBlock = links.joinToString("\n\n") { url ->
+                    val body = runCatching { WebReader.fetchReadable(url) }
+                    if (body.isSuccess) {
+                        ok++
+                        "【网页正文：$url】\n<web>\n${body.getOrThrow()}\n</web>"
+                    } else {
+                        "【网页：$url】\n（自动抓取失败：${body.exceptionOrNull()?.message ?: "未知错误"}；模型可改用 fetch_url 再试，或请用户粘贴正文）"
+                    }
+                }
+                finalPrompt = "$basePrompt\n\n以下是消息中链接的网页正文（已自动抓取）：\n$linkBlock"
+                if (ok == 0) main.post { toast("链接正文没能自动抓到，已把链接交给模型尝试读取") }
+            }
+            main.post { if (imgs.isEmpty()) lastTurnPrompt = finalPrompt }
+            launchTurn(finalPrompt, imgB64s)
         }.start()
     }
 

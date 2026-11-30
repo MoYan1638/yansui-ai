@@ -426,3 +426,6 @@
 - 分享接收：MainActivity launchMode=singleTask + ACTION_SEND intent-filter（text/plain、image/*），consumeShare 在 onCreate 与 onNewIntent 双入口；ShareInbound object 暂存，ChatScreen LaunchedEffect(Unit) 取走清空
   - 坑：嵌套 object 引用要写全 MainActivity.ShareInbound，光写 ShareInbound Unresolved
 - SkillHub（腾讯系 skills 社区，2.2万技能，真实站点已核实）：不逆向其 API，闭环走系统分享——技能页入口 → 内置浏览器打开 skillhub.cn/skills → 网页复制/分享技能全文到言岁AI → 识别 front-matter（--- 开头 + ^name:）弹「保存为技能/仅粘贴」→ engine.installSkill 写 skillsDir/SKILL.md + refreshSkills
+- v0.8.83 输入栏＋抽屉：📷/📄 两按钮合并为「＋」，Popup(alignment=BottomStart, offset 负值) 贴按钮上弹小抽屉（surfaceContainer 圆角卡 + focusable=true 点外部/返回关闭），AttachDrawerRow 行组件
+  - 坑：IntOffset 重复导入（Edit 时已有同名导入未察觉）→ Conflicting import；PopupProperties 与 DialogProperties 是两个类，Popup 用 PopupProperties(focusable=true)
+  - 代理 502 数小时后自行恢复，push 一把全补上（积压提交不必反复重试，恢复后一条命令即可）

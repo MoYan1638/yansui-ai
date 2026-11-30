@@ -1,7 +1,7 @@
 {
-  "version": "0.8.83",
-  "code": 119,
-  "notes": "输入栏「＋」小抽屉：发图片与发文件合并为一个入口，点＋贴按钮弹出轻量抽屉（点外部关闭）。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.83/yansui-ai-0.8.83-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.83/yansui-ai-0.8.83-release.apk"
+  "version": "0.8.84",
+  "code": 120,
+  "notes": "URL 正文抓取：消息里贴 http(s) 链接会自动抓取网页正文（去广告/导航/脚本，提取文章主体）发给 AI，AI 也能用 fetch_url 主动读链接。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.84/yansui-ai-0.8.84-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.84/yansui-ai-0.8.84-release.apk"
 }

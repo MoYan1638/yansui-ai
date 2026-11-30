@@ -108,6 +108,23 @@ class BuiltinTools(
             }
         },
         object : Tool {
+            override val name = "fetch_url"
+            override val description = "读取网页链接的正文（自动去掉广告、导航、脚本，提取文章主体）"
+            override val usage = "用户给了 http(s) 链接想让你读内容时用；返回标题+正文（上限 12000 字）；纯 JS 渲染的页面可能抓不到，抓不到就照实说明，不要编造正文"
+            override val parameters = """{"type":"object","properties":{"url":{"type":"string","description":"完整的 http/https URL"}},"required":["url"]}"""
+            override fun execute(args: JsonObject): String {
+                val url = args["url"]?.jsonPrimitive?.contentOrNull
+                    ?: throw ToolException("缺少 url 参数")
+                return try {
+                    WebReader.fetchReadable(url)
+                } catch (e: ToolException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw ToolException("网页读取失败：${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+        },
+        object : Tool {
             override val name = "memory_read"
             override val description = "读取长期记忆（跨会话保存的用户信息与项目要点）"
             override val usage = "无需参数，直接调用；任务涉及用户个人偏好/历史约定时先读一次再行动"
