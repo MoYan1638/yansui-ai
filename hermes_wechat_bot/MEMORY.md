@@ -451,3 +451,12 @@
   - 点＋时 `focusManager.clearFocus()` + `keyboard?.hide()` 主动收键盘（LocalFocusManager/LocalSoftwareKeyboardController 都已在 ChatScreen 导入）
   - 坑：抽屉从 Popup 改内联后，`PopupProperties` import 只剩 520 行气泡菜单用，别误删
 - 本轮无真机在线，跳过真机冒烟，编译通过即发版；release 已发 v0.8.85，但 git push 遇代理 502（schannel/CONNECT tunnel），本地已提交、远程 main 落后这一个提交，等代理恢复补推，不反复重试
+
+## 2026-11-30 v0.8.86 UI 优化 P0（图标矢量化 + 设计令牌）
+- 豆包出方案（用户转 docx→后给 md 全文），代码基线 662afe4/0.8.85；方案存档 docs/ui-plan.md（含执行进度，P1 动效/P2 reduced-motion 未做）
+- 核实方案论断基本准确：AppEasing 两套曲线并存、FailColor 硬编码、引导页 STEP 1/2 与三步 dots 口径不符、圆角发散（8dp×42）、仅 material-icons-core、设置页 StaggerIn 每次回主页重播（AnimatedContent 切回重建条目→LaunchedEffect 重跑）
+- P0 落地：① error 色纳入 colorScheme（dark #E05A5A / light 加深 #C63A31 保对比），FailColor 删除、7 处引用改 MaterialTheme.colorScheme.error；② Theme.kt 加 UiRadius(8/12/16) + UiSpacing(4/8/12/16/24) 令牌，全部 RoundedCornerShape(8/12/16.dp) 字面量 replace_all 换引用（值等价，玻璃 22/26dp 豁免）；③ 引入 material-icons-extended，15+ 类字符/emoji 全换矢量（映射表外补充：⧉ 复制→ContentCopy、气泡附件胶囊 📄 前缀→Description、API 教程「？」→HelpOutline；🛍/📖 文本拼接拆成 Row(icon+text)）；QuickAction/MenuRow/AttachDrawerRow 签名 String→ImageVector；发送键 ↑/⏹ 双层 alpha 淡入淡出逻辑原样换 Icon；④ 气泡圆角 18→16、内边距 15→12；AppDialog 22→16dp、阴影 18→14dp
+- 坑 1：MultiEdit 是原子的——23 个 edit 里 1 个 old_string 匹配 2 处失败 → 全批回滚，后续编辑要基于回滚后状态重发（行号漂移后 grep 重定位）
+- 坑 2：release isMinifyEnabled=false，material-icons-extended 全量打包 APK 8.5→13MB（+4.5MB）；不开 R8（混淆需完整回归，0.x 少 bug 优先），体积如实告知
+- 坑 3：git push 成功但 "unable to write credential store: Permission denied" 只是凭证存储写入警告，不影响推送（多次出现，勿误判失败）
+- 本轮无真机在线跳过冒烟（如实标注）；git tag v0.8.85 指向错 commit（发 release 时 502 代码未推上去，gh 在旧 HEAD 打 tag）→ 待修（用户未确认）
