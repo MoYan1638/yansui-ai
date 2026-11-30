@@ -17,7 +17,9 @@ class BuiltinTools(
     workspaceRoot: Path,
     memoryDir: Path,
     private val confirm: (command: String) -> Boolean = { true },
-    private val commandRunner: ((command: String) -> String)? = null // 命令执行通道：桌面 JVM=本地 shell；移动端=Shizuku；未接入则拒绝
+    private val commandRunner: ((command: String) -> String)? = null, // 命令执行通道：桌面 JVM=本地 shell；移动端=Shizuku；未接入则拒绝
+    private val pythonRunner: ((script: String?, code: String?, workdir: String?, args: List<String>) -> String)? = null
+    // 内置 Python 运行时：返回 JSON {"code":..,"stdout":..,"stderr":..}；未接入则 run_python 拒绝
 ) {
     private val root: Path = workspaceRoot.toAbsolutePath().normalize()
     private val memoryFile: Path = memoryDir.resolve("memory.md").toAbsolutePath().normalize()
@@ -147,6 +149,38 @@ class BuiltinTools(
                     "replace" -> memoryFile.writeTextCompat(content)
                 }
                 return "记忆已保存"
+            }
+        },
+        object : Tool {
+            override val name = "run_python"
+            override val description = "用本机内置的 Python 3.13 运行脚本或内联代码（第三方技能的 Python 脚本用它执行）。内置标准库与预装库（requests、yaml、bs4）；不是 shell 里的 python 命令，run_command 里没有 python"
+            override val usage = "script 与 code 至少给一个：技能脚本传工作区内相对路径（如 skills/xxx/main.py），快速计算/转换直接给 code；第三方库若未预装会 ImportError，改用标准库等效实现或向用户说明；单次执行上限 60 秒，别写死循环"
+            override val parameters = """{"type":"object","properties":{"script":{"type":"string","description":"工作区内脚本相对路径"},"code":{"type":"string","description":"直接执行的 Python 代码"},"args":{"type":"array","items":{"type":"string"},"description":"传给脚本的 sys.argv 参数"},"workdir":{"type":"string","description":"工作目录，工作区内相对路径，默认工作区根"}},"required":[]}"""
+            override fun execute(args: JsonObject): String {
+                val runner = pythonRunner
+                    ?: throw ToolException("本机未接入 Python 运行时")
+                val script = args["script"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+                    resolveInRoot(it).toString()
+                }
+                val code = args["code"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                if (script == null && code == null) throw ToolException("script 与 code 至少给一个")
+                val workdir = args["workdir"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+                    resolveInRoot(it).toString()
+                }
+                val argv = (args["args"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+                val raw = runner(script, code, workdir, argv)
+                // 执行器返回 JSON：解析后拼成可读文本，超长截断（防止单次输出撑爆上下文）
+                val obj = runCatching { Json.parseToJsonElement(raw).jsonObject }.getOrNull()
+                    ?: return raw.take(6000)
+                val exitCode = obj["code"]?.jsonPrimitive?.intOrNull ?: 1
+                val stdout = obj["stdout"]?.jsonPrimitive?.contentOrNull ?: ""
+                val stderr = obj["stderr"]?.jsonPrimitive?.contentOrNull ?: ""
+                val sb = StringBuilder()
+                sb.append(if (exitCode == 0) "退出码 0（成功）" else "退出码 $exitCode（失败）")
+                if (stdout.isNotBlank()) sb.append("\n--- stdout ---\n").append(stdout.take(6000))
+                if (stderr.isNotBlank()) sb.append("\n--- stderr ---\n").append(stderr.take(2500))
+                if (stdout.length > 6000) sb.append("\n（stdout 超长已截断）")
+                return sb.toString()
             }
         },
         object : Tool {

@@ -315,7 +315,12 @@ class AgentEngine(
                 workspaceRoot = root,
                 memoryDir = memoryDir,
                 confirm = { cmd -> askConfirm(cmd) }, // 敏感操作弹 UI 确认（原型待确认卡片）；无 UI 时默拒
-                commandRunner = commandRunner // Shizuku 已授权则可用，否则拒绝并给替代建议
+                commandRunner = commandRunner, // Shizuku 已授权则可用，否则拒绝并给替代建议
+                pythonRunner = { script, code, workdir, args ->
+                    // 内置 Python（Chaquopy）：进程内解释器，惰性启动；首次调用会花 1~2 秒初始化
+                    PythonRunner.ensure(appContext)
+                    PythonRunner.run(script, code, workdir, args)
+                }
             )
             val loop = AgentLoop(
                 client = ModelClient(cfg),

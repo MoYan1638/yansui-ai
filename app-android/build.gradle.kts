@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python") // 内置 Python 运行时：第三方 Python 技能可经 run_python 工具直接执行
 }
 
 android {
@@ -11,8 +12,15 @@ android {
         applicationId = "com.yansui.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 136
-        versionName = "0.8.100"
+        versionCode = 137
+        versionName = "0.8.101"
+    }
+
+    defaultConfig {
+        ndk {
+            // Python 是原生组件，按 ABI 打包：只留 arm64-v8a（现役真机），体积最省
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     // 正式签名：密钥与密码在 signing/signing.properties（不入库，本地保管；丢了就无法再升级）
@@ -46,6 +54,20 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+}
+
+// 内置 Python 3.13（与构建机 Python 3.13 匹配）：
+// - 标准库全量可用（tkinter/curses 等平台不支持模块除外）
+// - pip 预装第三方技能最常用的纯 Python 库（运行时不可 pip install，只能构建期打进 APK）
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pip {
+            install("requests")
+            install("pyyaml")
+            install("beautifulsoup4")
+        }
     }
 }
 
