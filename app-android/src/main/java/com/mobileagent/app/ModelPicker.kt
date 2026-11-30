@@ -348,7 +348,7 @@ fun ModelPickerSheet(
                             .pressScale(onClick = {
                                 // Key 已在保存时按厂商存好（可为空，本地接口）；直接切配置
                                 val k = engine.keyFor(providerKeyOf(cp.baseUrl)) ?: ""
-                                engine.saveConfig(cp.baseUrl, k, cp.model)
+                                engine.saveConfig(cp.baseUrl, k, cp.model, engine.config?.maxRounds ?: com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS)
                                 onSwitched()
                                 onDismiss()
                             })
@@ -604,7 +604,7 @@ private fun CustomModelDialog(engine: AgentEngine, onDismiss: () -> Unit, onSave
             TextButton(
                 onClick = {
                     engine.setProviderKey(providerKeyOf(baseUrl), key)
-                    engine.saveConfig(baseUrl, key, model)
+                    engine.saveConfig(baseUrl, key, model, engine.config?.maxRounds ?: com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS)
                     onSaved()
                 },
                 enabled = baseUrl.isNotBlank() && model.isNotBlank()

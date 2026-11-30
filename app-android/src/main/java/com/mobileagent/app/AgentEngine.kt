@@ -119,6 +119,15 @@ class AgentEngine(
                 ModelConfig.save(configPath, it) { key -> ApiKeyVault.encrypt(key) ?: key }
             }
         }
+        // 迁移：旧配置轮数上限 15 偏短（长任务跑一半就被截断），一次性提到新默认 40。
+        // 写回后值为 40，下次不再 <=15，天然幂等；新设置页下限设为 16，用户主动调低也不会被误抬。
+        config?.let {
+            if (it.maxRounds <= 15) {
+                val upgraded = it.copy(maxRounds = com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS)
+                ModelConfig.save(configPath, upgraded) { key -> ApiKeyVault.encrypt(key) ?: key }
+                config = upgraded
+            }
+        }
     }
 
     fun refreshSkills() {
@@ -240,7 +249,7 @@ class AgentEngine(
     }
 
     /** 保存模型配置；family 按 baseUrl 自动推断 */
-    fun saveConfig(baseUrl: String, apiKey: String, model: String, maxRounds: Int = 15) {
+    fun saveConfig(baseUrl: String, apiKey: String, model: String, maxRounds: Int = com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS) {
         val url = baseUrl.trim().trimEnd('/')
         val family = when {
             url.contains("deepseek") -> "deepseek"
@@ -253,7 +262,7 @@ class AgentEngine(
             apiKey = apiKey.trim(),
             model = model.trim(),
             family = family,
-            maxRounds = maxRounds.coerceIn(1, 40),
+            maxRounds = maxRounds.coerceIn(16, 60),
             compressRatio = 0.70
         )
         // 空 Key 不加密直接落盘（没 Key 就没必要造一段空密文）
@@ -338,7 +347,7 @@ class AgentEngine(
         if (k.isNullOrBlank()) return false
         providerKeys[preset.provider] = k
         saveKeys()
-        saveConfig(preset.baseUrl, k, preset.model, config?.maxRounds ?: 15)
+        saveConfig(preset.baseUrl, k, preset.model, config?.maxRounds ?: com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS)
         return true
     }
 

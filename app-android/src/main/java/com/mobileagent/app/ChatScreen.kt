@@ -1425,7 +1425,7 @@ fun ChatScreen(
                         items += ChatItem.Agent(reply)
                         items += ChatItem.Meta(
                             rounds = rounds,
-                            maxRounds = engine.config?.maxRounds ?: 15,
+                            maxRounds = engine.config?.maxRounds ?: com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS,
                             tokens = tin + tout,
                             skills = engine.skills.count { engine.isSkillEnabled(it.name) }
                         )

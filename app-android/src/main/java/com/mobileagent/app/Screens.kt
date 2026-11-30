@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -1426,6 +1427,8 @@ fun SettingsScreen(
     }
     var savedTip by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // 轮数上限：默认 40，用户可调 16-60（下限 16 避开老配置迁移阈值 15）
+    var maxRounds by remember(cfg) { mutableIntStateOf((cfg?.maxRounds ?: com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS).coerceIn(16, 60)) }
     var showGuide by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) } // 关于面板（设置主页应用介绍卡入口）
     var customTick by remember { mutableIntStateOf(0) } // 自定义供应商增删后重建供应商片
@@ -1884,6 +1887,32 @@ fun SettingsScreen(
                         Field("API KEY", apiKey, { apiKey = it; savedTip = false }, singleLine = true,
                             masked = true,
                             hint = "按厂商独立加密保存；本地模型等不需要密钥的接口可留空")
+                        Spacer(Modifier.height(10.dp))
+                        Text("轮数上限", style = MonoStyle, fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = { maxRounds = (maxRounds - 5).coerceIn(16, 60); savedTip = false },
+                                enabled = maxRounds > 16,
+                                shape = RoundedCornerShape(UiRadius.Small),
+                                modifier = Modifier.size(40.dp)
+                            ) { Text("−", fontSize = 18.sp) }
+                            Spacer(Modifier.width(12.dp))
+                            Text("$maxRounds 轮", style = MonoStyle, fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.widthIn(min = 64.dp))
+                            Spacer(Modifier.width(12.dp))
+                            OutlinedButton(
+                                onClick = { maxRounds = (maxRounds + 5).coerceIn(16, 60); savedTip = false },
+                                enabled = maxRounds < 60,
+                                shape = RoundedCornerShape(UiRadius.Small),
+                                modifier = Modifier.size(40.dp)
+                            ) { Text("＋", fontSize = 16.sp) }
+                        }
+                        Text("工具循环最多跑这么多轮，复杂任务可调高；轮数越多耗时与 token 消耗越大",
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp))
                     }
                 }
 
@@ -1901,7 +1930,7 @@ fun SettingsScreen(
                                 else -> {
                                     // Key 按当前厂商存一份再落配置，切供应商回来时自动带出
                                     engine.setProviderKey(providerKeyOf(baseUrl), key)
-                                    engine.saveConfig(baseUrl, key, model)
+                                    engine.saveConfig(baseUrl, key, model, maxRounds)
                                     // 非内置地址登记为自定义供应商：保存后成为可选片，切走再回来仍能回显/切换
                                     if (baseUrl.trimEnd('/') !in builtinUrls) {
                                         engine.upsertCustomProvider(baseUrl, model)

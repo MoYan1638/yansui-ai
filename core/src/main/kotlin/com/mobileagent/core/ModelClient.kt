@@ -18,6 +18,9 @@ data class ModelConfig(
     val compressRatio: Double // 上下文压缩触发阈值
 ) {
     companion object {
+        /** 有界循环默认轮数：15 轮对长任务偏短（规划器还占 1 轮），提到 40；上限见 App 层 coerceIn */
+        const val DEFAULT_MAX_ROUNDS = 40
+
         /** apiKey 变换钩子：App 层注入 Keystore 加密/解密，core 保持纯 JVM 无 Android 依赖；默认透传（明文） */
         fun load(
             path: Path,
@@ -29,7 +32,7 @@ data class ModelConfig(
                 apiKey = decryptApiKey(obj["apiKey"]!!.jsonPrimitive.content),
                 model = obj["model"]!!.jsonPrimitive.content,
                 family = (obj["family"] ?: JsonPrimitive("openai-generic")).jsonPrimitive.content,
-                maxRounds = (obj["maxRounds"] ?: JsonPrimitive(15)).jsonPrimitive.int,
+                maxRounds = (obj["maxRounds"] ?: JsonPrimitive(DEFAULT_MAX_ROUNDS)).jsonPrimitive.int,
                 compressRatio = (obj["compressRatio"] ?: JsonPrimitive(0.70)).jsonPrimitive.double
             )
         } catch (e: Exception) {

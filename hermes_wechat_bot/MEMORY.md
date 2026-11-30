@@ -478,4 +478,15 @@
   4. 验证：`gh api ... --jq '.content | @base64d | fromjson | .version'`
 - curl 从本环境访问 raw.githubusercontent.com 不通（代理），但 gh api 与 raw 读同一仓库文件，PUT 后 raw 自动同步；用户手机端能访问 raw，重进一次检查更新即可（CDN 可能几分钟缓存）
 - **副作用（待处理）**：gh api PUT 生成远程新 commit 2921856，本地有 dfa3cc6/6b4a931 未推，与远程在 795d3e4 处分叉；等代理恢复需 `git fetch` + `git rebase origin/main`（dfa3cc6 的 update.json 改动与 2921856 内容相同，rebase 应自动合并）+ `git push`，不要直接 push（non-fast-forward）
-- 教训：凡「应用内检查更新/官网']} 依赖的远程文件，发版时若 git push 失败，必须用 gh api 单独把 update.json 也更新，否则应用内版本滞后于官网/release
+- 教训：凡「应用内检查更新/官网落地页」依赖的远程文件，发版时若 git push 失败，必须用 gh api 单独把 update.json 也更新，否则应用内版本滞后于官网/release
+
+## 2026-11-30 v0.8.88 会话轮数上限 15→40
+- 用户反馈"15轮太短，运行一半就断"；排查发现三个叠加问题：①默认 maxRounds=15 且规划器还占 1 轮（实际工具轮更少）；②老用户配置写死 15，光改默认值不生效；③设置页根本没有轮数入口，但截断文案却说"提高轮数上限"=空头支票
+- 方案（治本三件套）：
+  - core ModelClient.kt 加 `DEFAULT_MAX_ROUNDS=40` 常量，load() 默认改用它（原 15）
+  - AgentEngine.saveConfig 默认改 40、coerceIn 从 (1,40) 改 (16,60)；引擎内 `?: 15` 兜底、ChatScreen meta `?: 15` 都改 40 常量；ModelPicker 两处 saveConfig 补传当前 maxRounds（否则切模型会用默认值覆盖用户调低的值）
+  - 老配置迁移：initialize() 里 `if (maxRounds<=15)` 提到 40 并写回，天然幂等；新设置页下限设 16，避开迁移阈值，用户主动调低不会被误抬
+  - 设置页模型卡片加轮数步进器（−/＋ 每次 5，范围 16-60），保存时透传 maxRounds
+- 坑：saveConfig 有多处调用（ModelPicker 切换/保存、首启引导、设置页），改默认值时必须逐一检查——切模型那两处不传会被默认值 40 覆盖用户的轮数偏好，要显式传 engine.config?.maxRounds
+- 分叉修复：v0.8.87 因 502 留下的 2921856(gh api 改 update.json) 与本地 3 提交分叉；代理恢复后 git fetch 成功 → rebase 理顺 → 统一 push（详见下方提交历史）
+- 本轮无真机在线跳过冒烟（如实标注），编译通过即发版
