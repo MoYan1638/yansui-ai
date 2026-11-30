@@ -1,7 +1,7 @@
 {
-  "version": "0.8.84",
-  "code": 120,
-  "notes": "URL 正文抓取：消息里贴 http(s) 链接会自动抓取网页正文（去广告/导航/脚本，提取文章主体）发给 AI，AI 也能用 fetch_url 主动读链接。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.84/yansui-ai-0.8.84-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.84/yansui-ai-0.8.84-release.apk"
+  "version": "0.8.85",
+  "code": 121,
+  "notes": "附件抽屉改为输入栏内联浮层：上移到输入框上方不再遮挡输入，材质与输入框同为液态玻璃；点＋自动收键盘，消除收键盘时抽屉掉到导航栏再弹回的跳变。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.85/yansui-ai-0.8.85-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.85/yansui-ai-0.8.85-release.apk"
 }

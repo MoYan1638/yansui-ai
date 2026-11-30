@@ -96,6 +96,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
@@ -2071,16 +2072,63 @@ fun ChatScreen(
                                 .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                         )
                     }
+                    // 附加「＋」抽屉：改成输入栏内联浮层（不再是独立 Popup 窗口），
+                    // 位置跟着输入条一起被 imePadding 平滑推拉，收键盘时不会先掉到导航栏再弹回。
+                    var attachOpen by remember { mutableStateOf(false) }
+                    val focusManager = LocalFocusManager.current
+                    AnimatedVisibility(
+                        visible = attachOpen,
+                        enter = fadeIn(tween(150)) + expandVertically(tween(180, easing = FastOutSlowInEasing)),
+                        exit = fadeOut(tween(120)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (realGlass) {
+                                        Modifier.drawBackdrop(
+                                            backdrop = backdrop,
+                                            shape = { RoundedCornerShape(16.dp) },
+                                            effects = {
+                                                vibrancy()
+                                                blur(14.dp.toPx())
+                                                lens(18.dp.toPx(), 18.dp.toPx())
+                                            },
+                                            onDrawSurface = {
+                                                drawRect(
+                                                    if (darkTheme) Color(0xFF121418).copy(alpha = 0.30f)
+                                                    else Color.White.copy(alpha = 0.40f)
+                                                )
+                                            }
+                                        )
+                                    } else {
+                                        Modifier.glass(shape = RoundedCornerShape(16.dp), elevation = 12.dp)
+                                    }
+                                )
+                        ) {
+                            AttachDrawerRow("📷", "发送图片") {
+                                attachOpen = false
+                                imagePicker.launch("image/*")
+                            }
+                            AttachDrawerRow("📄", "发送文件") {
+                                attachOpen = false
+                                filePicker.launch("*/*")
+                            }
+                        }
+                    }
                     Row(
                         modifier = Modifier.padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                    // 附加「＋」：点开贴按钮向上弹的小抽屉（界面内浮层，非全屏弹窗），聚合发图/发文件两个入口
-                    var attachOpen by remember { mutableStateOf(false) }
-                    val attachDensity = LocalDensity.current
-                    Box {
+                        // 附加「＋」：点开贴按钮向上弹的小抽屉，聚合发图/发文件两个入口
                         Surface(
-                            onClick = { attachOpen = !attachOpen },
+                            onClick = {
+                                attachOpen = !attachOpen
+                                if (attachOpen) {
+                                    focusManager.clearFocus()
+                                    keyboard?.hide()
+                                }
+                            },
                             enabled = !running,
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -2094,33 +2142,6 @@ fun ChatScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
-                        if (attachOpen) {
-                            Popup(
-                                alignment = Alignment.BottomStart,
-                                offset = with(attachDensity) { IntOffset(0, (-6).dp.roundToPx()) },
-                                onDismissRequest = { attachOpen = false },
-                                properties = PopupProperties(focusable = true)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                                    shadowElevation = 6.dp
-                                ) {
-                                    Column(Modifier.width(150.dp).padding(vertical = 4.dp)) {
-                                        AttachDrawerRow("📷", "发送图片") {
-                                            attachOpen = false
-                                            imagePicker.launch("image/*")
-                                        }
-                                        AttachDrawerRow("📄", "发送文件") {
-                                            attachOpen = false
-                                            filePicker.launch("*/*")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                     BasicTextField(
                         value = input,
                         onValueChange = { input = it },
