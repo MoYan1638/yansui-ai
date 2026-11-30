@@ -1,7 +1,7 @@
 {
-  "version": "0.8.85",
-  "code": 121,
-  "notes": "附件抽屉改为输入栏内联浮层：上移到输入框上方不再遮挡输入，材质与输入框同为液态玻璃；点＋自动收键盘，消除收键盘时抽屉掉到导航栏再弹回的跳变。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.85/yansui-ai-0.8.85-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.85/yansui-ai-0.8.85-release.apk"
+  "version": "0.8.86",
+  "code": 122,
+  "notes": "UI 优化 P0：全部字符/emoji 图标换成矢量图标（发送/停止/复制/追问/分享/导出/删除等），错误色与圆角、间距统一为设计令牌，弹窗阴影收轻，视觉节奏更统一。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.86/yansui-ai-0.8.86-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.86/yansui-ai-0.8.86-release.apk"
 }

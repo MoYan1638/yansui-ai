@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -342,7 +343,7 @@ fun ModelPickerSheet(
                             .background(
                                 color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                                 else Color.Transparent,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(UiRadius.Medium)
                             )
                             .pressScale(onClick = {
                                 // Key 已在保存时按厂商存好（可为空，本地接口）；直接切配置
@@ -368,7 +369,7 @@ fun ModelPickerSheet(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("✎", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                            Icon(Icons.Default.Edit, contentDescription = "编辑模型", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -403,7 +404,7 @@ fun ModelPickerSheet(
                     .padding(horizontal = 6.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("✎", color = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.Edit, contentDescription = "配置自定义模型", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("配置自定义模型", style = MaterialTheme.typography.bodyLarge)
@@ -456,7 +457,7 @@ private fun ModelRow(preset: ModelPreset, selected: Boolean, onClick: () -> Unit
             .padding(vertical = 2.dp)
             .background(
                 color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(UiRadius.Medium)
             )
             .pressScale(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
@@ -523,7 +524,7 @@ private fun Badge(text: String, highlighted: Boolean) {
     val color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = Modifier
-            .border(0.5.dp, color.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+            .border(0.5.dp, color.copy(alpha = 0.35f), RoundedCornerShape(UiRadius.Small))
             .padding(horizontal = 5.dp, vertical = 1.dp)
     ) {
         Text(text, style = MonoStyle, fontSize = 9.sp, color = color)
@@ -552,7 +553,7 @@ private fun ApiKeyDialog(preset: ModelPreset, onDismiss: () -> Unit, onConfirm: 
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(UiRadius.Medium),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
@@ -583,19 +584,19 @@ private fun CustomModelDialog(engine: AgentEngine, onDismiss: () -> Unit, onSave
                 OutlinedTextField(
                     value = baseUrl, onValueChange = { baseUrl = it },
                     label = { Text("接口地址（OpenAI 兼容）") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
                 )
                 OutlinedTextField(
                     value = model, onValueChange = { model = it },
                     label = { Text("模型名") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
                 )
                 OutlinedTextField(
                     value = key, onValueChange = { key = it },
                     label = { Text("API Key（本地模型等可留空）") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
                 )
             }
         },

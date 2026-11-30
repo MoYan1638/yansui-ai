@@ -63,8 +63,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -198,7 +203,7 @@ private fun SectionLabel(text: String, help: String? = null) {
                     .clickable { showHelp = true },
                 contentAlignment = Alignment.Center
             ) {
-                Text("?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.HelpOutline, contentDescription = "帮助", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
             }
             if (showHelp) {
                 AppDialog(
@@ -225,7 +230,7 @@ private fun SectionLabel(text: String, help: String? = null) {
 @Composable
 private fun SettingsCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(UiRadius.Large),
         color = MaterialTheme.colorScheme.surface,
         // 去硬描边：比背景更亮的 surface 层 + 极淡描边勾边，靠色差浮起而非一圈线框
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
@@ -248,7 +253,7 @@ private fun TagChip(text: String, dim: Boolean = false, accent: Boolean = false)
     }
     Box(
         modifier = Modifier
-            .border(0.5.dp, color.copy(alpha = if (dim) 0.35f else 0.30f), RoundedCornerShape(8.dp))
+            .border(0.5.dp, color.copy(alpha = if (dim) 0.35f else 0.30f), RoundedCornerShape(UiRadius.Small))
             .padding(horizontal = 6.dp, vertical = 1.dp)
     ) {
         Text(text, style = MonoStyle, fontSize = 12.sp, color = color)
@@ -287,7 +292,7 @@ private fun Field(
                 }
             } else null,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(UiRadius.Small),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline
@@ -442,12 +447,12 @@ private fun GlassNavBarFallback(tab: Int, modifier: Modifier = Modifier, onSelec
                             }
                             .shadow(
                                 elevation = 6.dp,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(UiRadius.Large),
                                 clip = false,
                                 ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                                 spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                             )
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(UiRadius.Large))
                             .background(
                                 if (dark) Color.White.copy(alpha = 0.11f)
                                 else Color.White.copy(alpha = 0.90f)
@@ -800,7 +805,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
                                 }.start()
                         },
                         enabled = baseUrl.isNotBlank() && model.isNotBlank(),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(UiRadius.Small)
                     ) { Text("测试连接") }
                 }
                 else -> OnboardingPerms()
@@ -816,7 +821,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (step > 1) {
-                OutlinedButton(onClick = { step-- }, shape = RoundedCornerShape(8.dp)) { Text("上一步") }
+                OutlinedButton(onClick = { step-- }, shape = RoundedCornerShape(UiRadius.Small)) { Text("上一步") }
             } else Spacer(Modifier.width(1.dp))
             Button(
                 onClick = {
@@ -833,7 +838,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
                         else -> step++
                     }
                 },
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(UiRadius.Small)
             ) { Text(if (step == 3) "完成并进入" else "下一步") }
         }
         Spacer(Modifier.height(18.dp))
@@ -974,7 +979,7 @@ private fun ApiGuideDialog(onDismiss: () -> Unit) {
 @Composable
 private fun CustomApiCard() {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(UiRadius.Medium),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
         modifier = Modifier.fillMaxWidth()
@@ -1007,7 +1012,7 @@ private fun CustomApiCard() {
 private fun ApiProviderCard(g: ApiGuide) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(UiRadius.Medium),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
@@ -1069,7 +1074,7 @@ private fun OnboardingPerms() {
         PermRow("电池白名单", "防止长任务被系统杀后台（可选，稍后在系统设置里开）")
         Spacer(Modifier.height(16.dp))
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(UiRadius.Medium),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
         ) {
@@ -1142,18 +1147,27 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         val skCtx = androidx.compose.ui.platform.LocalContext.current
         Surface(
             onClick = { BrowserActivity.start(skCtx, "https://www.skillhub.cn/skills") },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(UiRadius.Medium),
             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.ShoppingBag,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    "🛍 技能市场 · SkillHub",
+                    "技能市场 · SkillHub",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
                 Text(
                     "两万多个第三方技能，点进入浏览挑选",
                     style = MaterialTheme.typography.bodySmall,
@@ -1166,8 +1180,15 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Icon(
+                Icons.Default.MenuBook,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
             Text(
-                "📖 怎么把 SkillHub 的技能装进来？",
+                "怎么把 SkillHub 的技能装进来？",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -1200,7 +1221,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
         }
         // 搜索框
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(UiRadius.Medium),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
         ) {
@@ -1236,7 +1257,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 val gated = skill.body.startsWith(GateMark)
                 val switched = version >= 0 && engine.isSkillEnabled(skill.name) && !gated
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(UiRadius.Medium),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
@@ -1351,7 +1372,7 @@ private fun PersonaMemoryDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(UiRadius.Small),
                     color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     BasicTextField(
@@ -1682,7 +1703,7 @@ fun SettingsScreen(
                 item {
                     StaggerIn(index = 0) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(UiRadius.Large),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                         shadowElevation = 2.dp,
@@ -1727,7 +1748,7 @@ fun SettingsScreen(
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
-                            Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                         }
                     }
                     }
@@ -1739,7 +1760,7 @@ fun SettingsScreen(
                         settingsSections.forEachIndexed { idx, (title, sub) ->
                             StaggerIn(index = idx + 1) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(UiRadius.Large),
                                 color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                                 shadowElevation = 2.dp,
@@ -1757,7 +1778,7 @@ fun SettingsScreen(
                                         Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                                 }
                             }
                             }
@@ -1769,7 +1790,14 @@ fun SettingsScreen(
                 if (section == 0) {
                 // 模型与接口
                 TextButton(onClick = { showGuide = true }) {
-                    Text("？如何获取 API Key · 各平台开通教程", style = MaterialTheme.typography.bodySmall)
+                    Icon(
+                        Icons.Default.HelpOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("如何获取 API Key · 各平台开通教程", style = MaterialTheme.typography.bodySmall)
                 }
 
                 SectionLabel("供应商")
@@ -1788,7 +1816,7 @@ fun SettingsScreen(
                         val sel = if (isAddNew) baseUrl.isBlank() || (!usingBuiltIn && !customUrls.contains(baseUrl))
                         else pair.first == baseUrl
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(UiRadius.Small),
                             color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
                             else MaterialTheme.colorScheme.surface,
                             border = BorderStroke(
@@ -1844,7 +1872,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(14.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(UiRadius.Medium),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 ) {
@@ -1883,7 +1911,7 @@ fun SettingsScreen(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(UiRadius.Small)
                     ) { Text("保存") }
                     Spacer(Modifier.width(12.dp))
                     if (savedTip) {
@@ -1911,12 +1939,12 @@ fun SettingsScreen(
                 var confirmClearMemory by remember { mutableStateOf(false) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { engine.startNewSession() }, shape = RoundedCornerShape(8.dp)) { Text("新会话") }
-                        OutlinedButton(onClick = { confirmClearChats = true }, shape = RoundedCornerShape(8.dp)) {
+                        OutlinedButton(onClick = { engine.startNewSession() }, shape = RoundedCornerShape(UiRadius.Small)) { Text("新会话") }
+                        OutlinedButton(onClick = { confirmClearChats = true }, shape = RoundedCornerShape(UiRadius.Small)) {
                             Text("清空对话", color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    OutlinedButton(onClick = { confirmClearMemory = true }, shape = RoundedCornerShape(8.dp)) {
+                    OutlinedButton(onClick = { confirmClearMemory = true }, shape = RoundedCornerShape(UiRadius.Small)) {
                         Text("清空长期记忆", color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -2036,11 +2064,11 @@ fun SettingsScreen(
                                 ).format(java.util.Date()) + ".zip"
                                 exportLauncher.launch(name)
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("导出备份") }
                         OutlinedButton(
                             onClick = { confirmRestore = true },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("从备份恢复") }
                     }
                     if (backupMsg.isNotBlank()) {
@@ -2089,13 +2117,13 @@ fun SettingsScreen(
                     val btnPad = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     OutlinedButton(
                         onClick = { editPersona = true },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(UiRadius.Small),
                         contentPadding = btnPad,
                         modifier = Modifier.weight(1f)
                     ) { Text("编辑人设", fontSize = 13.sp, maxLines = 1, softWrap = false) }
                     OutlinedButton(
                         onClick = { editMemory = true },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(UiRadius.Small),
                         contentPadding = btnPad,
                         modifier = Modifier.weight(1f)
                     ) { Text("编辑记忆", fontSize = 13.sp, maxLines = 1, softWrap = false) }
@@ -2108,7 +2136,7 @@ fun SettingsScreen(
                             )
                         },
                         enabled = !distilling,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(UiRadius.Small),
                         contentPadding = btnPad,
                         modifier = Modifier.weight(1f)
                     ) {
@@ -2227,7 +2255,7 @@ fun SettingsScreen(
                                     )
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("申请白名单") }
                     }
                 }
@@ -2258,7 +2286,7 @@ fun SettingsScreen(
                     if (shizukuState == "ping") {
                         OutlinedButton(
                             onClick = { ShizukuGate.requestPermission(); shizukuTick++ },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("授权") }
                     }
                 }
@@ -2306,7 +2334,7 @@ fun SettingsScreen(
                                     }
                                 }.start()
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("检查更新") }
                     }
                     if (skillUpdState == "available") {
@@ -2325,7 +2353,7 @@ fun SettingsScreen(
                                     }
                                 }.start()
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("立即更新") }
                     }
                 }
@@ -2357,12 +2385,12 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.width(12.dp))
                     if (appUpdState in listOf("idle", "latest", "error")) {
-                        OutlinedButton(onClick = { checkAppUpdate() }, shape = RoundedCornerShape(8.dp)) {
+                        OutlinedButton(onClick = { checkAppUpdate() }, shape = RoundedCornerShape(UiRadius.Small)) {
                             Text("检查更新")
                         }
                     }
                     if (appUpdState == "available") {
-                        OutlinedButton(onClick = { showAppUpd = true }, shape = RoundedCornerShape(8.dp)) {
+                        OutlinedButton(onClick = { showAppUpd = true }, shape = RoundedCornerShape(UiRadius.Small)) {
                             Text("查看详情")
                         }
                     }
@@ -2374,7 +2402,7 @@ fun SettingsScreen(
                                     if (appDlId > 0) AppUpdater.afterInstallLaunched(ctx, appDlId)
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("立即安装") }
                     }
                 }
@@ -2412,14 +2440,14 @@ fun SettingsScreen(
                     if (!notifGranted && android.os.Build.VERSION.SDK_INT >= 33) {
                         OutlinedButton(
                             onClick = { notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("开启通知") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 tasks.forEach { task ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(UiRadius.Medium),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
@@ -2464,14 +2492,14 @@ fun SettingsScreen(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("✕", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Default.Close, contentDescription = "删除任务", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
                 }
                 OutlinedButton(
                     onClick = { showAddTask = true },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(UiRadius.Small),
                     modifier = Modifier.padding(top = 6.dp)
                 ) { Text("＋ 添加主动任务") }
                 }
@@ -2526,13 +2554,13 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = taskPrompt, onValueChange = { taskPrompt = it },
                         label = { Text("任务描述（发给 Agent）") },
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
                     )
                     OutlinedTextField(
                         value = taskTime, onValueChange = { taskTime = it },
                         label = { Text("触发时间（HH:mm，24 小时制）") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("每天重复", style = MaterialTheme.typography.bodyMedium)

@@ -69,7 +69,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -126,6 +139,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -157,8 +171,6 @@ private sealed interface ChatItem {
         val pending: Boolean = false // 待确认态（敏感操作，用户弹窗决定中）
     ) : ChatItem
 }
-
-private val FailColor = Color(0xFFE05A5A)
 
 // ---------- 多模态发图：解码缩放 + 压缩为 JPEG base64（OpenAI 兼容多模态协议） ----------
 
@@ -285,15 +297,15 @@ private class BubbleMenuPosition(private val alignEnd: Boolean) : PopupPositionP
 }
 
 @Composable
-private fun QuickAction(glyph: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(UiRadius.Small))
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(vertical = UiSpacing.S),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(glyph, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(3.dp))
         Text(
             label,
@@ -305,24 +317,25 @@ private fun QuickAction(glyph: String, label: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun MenuRow(glyph: String, label: String, danger: Boolean = false, onClick: () -> Unit) {
+private fun MenuRow(icon: ImageVector, label: String, danger: Boolean = false, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 10.dp),
+            .padding(horizontal = UiSpacing.L, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            glyph,
-            fontSize = 13.sp,
-            color = if (danger) FailColor else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(21.dp)
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
         )
+        Spacer(Modifier.width(UiSpacing.S))
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (danger) FailColor else MaterialTheme.colorScheme.onSurface
+            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -438,9 +451,9 @@ private fun Bubble(
                             .fillMaxWidth()
                             .background(
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                                RoundedCornerShape(8.dp)
+                                RoundedCornerShape(UiRadius.Small)
                             )
-                            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(UiSpacing.S),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -449,7 +462,7 @@ private fun Bubble(
                                 .height(14.dp)
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
                         )
-                        Spacer(Modifier.width(7.dp))
+                        Spacer(Modifier.width(UiSpacing.S))
                         Text(
                             quote,
                             fontSize = 12.sp,
@@ -474,23 +487,34 @@ private fun Bubble(
                 // 已发附件：文件名胶囊，点击无效仅展示（内容已随消息入上下文）
                 if (files.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.padding(start = 15.dp, end = 15.dp, top = if (thumbs.isNotEmpty()) 6.dp else 10.dp),
+                        modifier = Modifier.padding(start = UiSpacing.M, end = UiSpacing.M, top = if (thumbs.isNotEmpty()) 6.dp else 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         files.take(3).forEach { fn ->
                             Surface(
-                                shape = RoundedCornerShape(7.dp),
+                                shape = RoundedCornerShape(UiRadius.Small),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
                             ) {
-                                Text(
-                                    "📄 $fn",
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                Row(
                                     modifier = Modifier
                                         .widthIn(max = 180.dp)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
+                                        .padding(horizontal = UiSpacing.S, vertical = UiSpacing.XS),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        fn,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -500,7 +524,7 @@ private fun Bubble(
                     MarkdownText(
                         text,
                         modifier = Modifier.padding(
-                            horizontal = 15.dp,
+                            horizontal = UiSpacing.M,
                             vertical = if (thumbs.isNotEmpty()) 8.dp else 12.dp
                         )
                     )
@@ -508,7 +532,7 @@ private fun Bubble(
                     Text(
                         text,
                         modifier = Modifier.padding(
-                            horizontal = 15.dp,
+                            horizontal = UiSpacing.M,
                             vertical = if (thumbs.isNotEmpty()) 8.dp else 12.dp
                         ),
                         style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
@@ -525,7 +549,7 @@ private fun Bubble(
                     t.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(UiRadius.Medium),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     shadowElevation = 12.dp,
@@ -556,7 +580,7 @@ private fun SentThumb(path: String, size: Dp = 84.dp, onClick: () -> Unit = {}) 
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(UiRadius.Small))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
             // 点击全屏预览（长按穿透给气泡菜单，不吃掉 long-press）
             .clickable(
@@ -821,7 +845,7 @@ private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
                 }
                 is MdBlock.Quote -> Surface(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(UiRadius.Small)
                 ) {
                     Text(
                         inlineMarkdown(b.text, codeBg, codeFg),
@@ -840,7 +864,7 @@ private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(UiRadius.Small))
                             .background(codeBg)
                     ) {
                         Row(
@@ -890,7 +914,7 @@ private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(UiRadius.Small))
                             .background(codeBg)
                     ) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -931,16 +955,16 @@ private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
 
 /** 附加抽屉行：图标 + 文案，占满整行可点 */
 @Composable
-private fun AttachDrawerRow(icon: String, label: String, onClick: () -> Unit) {
+private fun AttachDrawerRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = UiSpacing.M, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = 15.sp)
-        Spacer(Modifier.width(8.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(UiSpacing.S))
         Text(
             label,
             fontSize = 13.sp,
@@ -997,14 +1021,14 @@ private fun ToolCard(item: ChatItem.Tool) {
         else -> "失败"
     }
     val statusColor = when {
-        item.pending -> FailColor
+        item.pending -> MaterialTheme.colorScheme.error
         item.running -> MaterialTheme.colorScheme.onSurfaceVariant
         item.ok -> MaterialTheme.colorScheme.primary
-        else -> FailColor
+        else -> MaterialTheme.colorScheme.error
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(UiRadius.Medium),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth(0.92f)
@@ -1558,7 +1582,7 @@ fun ChatScreen(
             Surface(
                 onClick = { startNewTopic() },
                 enabled = !running,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(UiRadius.Small),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             ) {
@@ -1566,14 +1590,14 @@ fun ChatScreen(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "＋",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (running) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                        else MaterialTheme.colorScheme.onSurface
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = null,
+                        tint = if (running) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(15.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(UiSpacing.XS))
                     Text(
                         "新会话",
                         fontSize = 12.sp,
@@ -1586,7 +1610,7 @@ fun ChatScreen(
             // 历史会话（归档的旧对话，只读回看）——紧跟新会话成左侧按钮组，不悬在屏幕中间
             Surface(
                 onClick = { showHistory = true },
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(UiRadius.Small),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             ) {
@@ -1601,7 +1625,7 @@ fun ChatScreen(
             // 模型徽章：点击弹出选模型层
             Surface(
                 onClick = { showPicker = true },
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(UiRadius.Small),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             ) {
@@ -1654,7 +1678,7 @@ fun ChatScreen(
                             Spacer(Modifier.height(4.dp))
                             OutlinedButton(
                                 onClick = { showPicker = true },
-                                shape = RoundedCornerShape(22.dp)
+                                shape = RoundedCornerShape(UiRadius.Small)
                             ) { Text("选择模型") }
                         } else {
                             Text(
@@ -1680,29 +1704,29 @@ fun ChatScreen(
                         else -> ""
                     }
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        QuickAction("⧉", "复制", Modifier.weight(1f)) {
+                        QuickAction(Icons.Default.ContentCopy, "复制", Modifier.weight(1f)) {
                             clipboard.setPrimaryClip(ClipData.newPlainText("message", content))
                             toast("已复制")
                             menuIdx = -1
                         }
-                        QuickAction("↩", "追问", Modifier.weight(1f)) {
+                        QuickAction(Icons.AutoMirrored.Filled.Reply, "追问", Modifier.weight(1f)) {
                             quotedText = content
                             toast("已引用该条，输入你的追问")
                             menuIdx = -1
                         }
                     }
                     MenuDivider()
-                    MenuRow("✚", "在新话题中继续") {
+                    MenuRow(Icons.Default.Add, "在新话题中继续") {
                         startNewTopic()
                         input = content.take(400)
                         toast("已开新话题，内容已填入")
                         menuIdx = -1
                     }
-                    MenuRow("↗", "分享") {
+                    MenuRow(Icons.Default.Share, "分享") {
                         shareText(content)
                         menuIdx = -1
                     }
-                    MenuRow("⇪", "导出为文件") {
+                    MenuRow(Icons.Default.Upload, "导出为文件") {
                         exportReq = ExportRequest(
                             title = content.lineSequence().firstOrNull()?.take(16) ?: "导出",
                             content = content
@@ -1710,11 +1734,11 @@ fun ChatScreen(
                         menuIdx = -1
                     }
                     MenuDivider()
-                    MenuRow("✕", "删除（仅对话页）", danger = true) {
+                    MenuRow(Icons.Default.Close, "删除（仅对话页）", danger = true) {
                         deleteItem(idx)
                         menuIdx = -1
                     }
-                    MenuRow("⌦", "清除（含上下文）", danger = true) {
+                    MenuRow(Icons.Default.DeleteSweep, "清除（含上下文）", danger = true) {
                         clearTarget = idx
                         menuIdx = -1
                     }
@@ -1824,7 +1848,7 @@ fun ChatScreen(
                 exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(UiRadius.Large),
                     color = if (darkTheme) Color(0xFF1B1E23) else Color.White.copy(alpha = 0.94f),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
@@ -1845,7 +1869,7 @@ fun ChatScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(UiRadius.Small))
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
                                     if (pi.thumb != null) {
@@ -1861,7 +1885,7 @@ fun ChatScreen(
                                             "无法读取",
                                             fontSize = 8.sp,
                                             lineHeight = 9.sp,
-                                            color = FailColor,
+                                            color = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.align(Alignment.Center).padding(horizontal = 3.dp)
                                         )
                                     }
@@ -1876,7 +1900,7 @@ fun ChatScreen(
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text("✕", fontSize = 10.sp, color = Color.White)
+                                        Icon(Icons.Default.Close, contentDescription = "移除图片", tint = Color.White, modifier = Modifier.size(10.dp))
                                     }
                                 }
                             }
@@ -1896,7 +1920,7 @@ fun ChatScreen(
                                 .clickable { pendingImages = emptyList() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("✕", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Default.Close, contentDescription = "清空图片", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
                         }
                     }
                 }
@@ -1908,7 +1932,7 @@ fun ChatScreen(
                 exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(UiRadius.Large),
                     color = if (darkTheme) Color(0xFF1B1E23) else Color.White.copy(alpha = 0.94f),
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
@@ -1927,7 +1951,7 @@ fun ChatScreen(
                         ) {
                             pendingFiles.forEach { pf ->
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(UiRadius.Small),
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
                                 ) {
                                     Row(
@@ -1942,11 +1966,12 @@ fun ChatScreen(
                                             modifier = Modifier.widthIn(max = 160.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            "✕",
-                                            fontSize = 10.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "移除文件",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier
+                                                .size(10.dp)
                                                 .clickable { pendingFiles = pendingFiles.filterNot { it.name == pf.name } }
                                                 .padding(3.dp)
                                         )
@@ -2008,7 +2033,7 @@ fun ChatScreen(
                     listOf("解释一下", "详细展开").forEach { s ->
                         Surface(
                             onClick = { input = s },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(UiRadius.Medium),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
                         ) {
@@ -2061,7 +2086,7 @@ fun ChatScreen(
                                     .clickable { quotedText = null },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("✕", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(Icons.Default.Close, contentDescription = "取消引用", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
                             }
                         }
                         Box(
@@ -2088,7 +2113,7 @@ fun ChatScreen(
                                     if (realGlass) {
                                         Modifier.drawBackdrop(
                                             backdrop = backdrop,
-                                            shape = { RoundedCornerShape(16.dp) },
+                                            shape = { RoundedCornerShape(UiRadius.Large) },
                                             effects = {
                                                 vibrancy()
                                                 blur(14.dp.toPx())
@@ -2102,15 +2127,15 @@ fun ChatScreen(
                                             }
                                         )
                                     } else {
-                                        Modifier.glass(shape = RoundedCornerShape(16.dp), elevation = 12.dp)
+                                        Modifier.glass(shape = RoundedCornerShape(UiRadius.Large), elevation = 12.dp)
                                     }
                                 )
                         ) {
-                            AttachDrawerRow("📷", "发送图片") {
+                            AttachDrawerRow(Icons.Default.Photo, "发送图片") {
                                 attachOpen = false
                                 imagePicker.launch("image/*")
                             }
-                            AttachDrawerRow("📄", "发送文件") {
+                            AttachDrawerRow(Icons.Default.Description, "发送文件") {
                                 attachOpen = false
                                 filePicker.launch("*/*")
                             }
@@ -2130,16 +2155,17 @@ fun ChatScreen(
                                 }
                             },
                             enabled = !running,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(UiRadius.Small),
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.padding(end = 4.dp)
                         ) {
-                            Text(
-                                "＋",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "附件",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                                    .size(18.dp)
                             )
                         }
                     BasicTextField(
@@ -2196,13 +2222,13 @@ fun ChatScreen(
                         },
                         enabled = sendActive || running,
                         interactionSource = sendInteraction,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(UiRadius.Small),
                         color = sendBg,
                         modifier = Modifier
                             .padding(4.dp)
                             .shadow(
                                 elevation = sendGlow.dp,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(UiRadius.Small),
                                 clip = false,
                                 ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                                 spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
@@ -2216,18 +2242,21 @@ fun ChatScreen(
                             modifier = Modifier.size(width = 30.dp, height = 26.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                "↑",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = sendFg,
-                                modifier = Modifier.graphicsLayer { alpha = 1f - sendIconFade }
+                            Icon(
+                                Icons.Default.Send,
+                                contentDescription = "发送",
+                                tint = sendFg,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { alpha = 1f - sendIconFade }
                             )
-                            Text(
-                                "⏹",
-                                fontSize = 11.sp,
-                                color = sendFg,
-                                modifier = Modifier.graphicsLayer { alpha = sendIconFade }
+                            Icon(
+                                Icons.Default.Stop,
+                                contentDescription = "停止生成",
+                                tint = sendFg,
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .graphicsLayer { alpha = sendIconFade }
                             )
                         }
                     }
@@ -2299,7 +2328,7 @@ fun ChatScreen(
                         items(sessions) { s ->
                             Surface(
                                 onClick = { viewingSession = s },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(UiRadius.Small),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -2387,7 +2416,7 @@ fun ChatScreen(
             },
             confirmButton = {
                 TextButton(onClick = { clearItem(idx); clearTarget = -1 }) {
-                    Text("清除", color = FailColor)
+                    Text("清除", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -2410,7 +2439,7 @@ fun ChatScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(UiRadius.Small),
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
@@ -2438,7 +2467,7 @@ fun ChatScreen(
             },
             dismissButton = {
                 TextButton(onClick = { respond(false); pendingConfirm = null }) {
-                    Text("拒绝", color = FailColor)
+                    Text("拒绝", color = MaterialTheme.colorScheme.error)
                 }
             }
         )

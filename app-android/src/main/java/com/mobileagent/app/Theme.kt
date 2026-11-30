@@ -72,6 +72,10 @@ private val DarkScheme = darkColorScheme(
     onPrimaryContainer = Color(0xFFB8E9EE),
     secondaryContainer = Color(0xFF272B32),
     onSecondaryContainer = Color(0xFFC4C9CF),
+    error = Color(0xFFE05A5A),                 // 品牌失败色（原组件私有 FailColor 收编进主题）
+    onError = Color(0xFF2E0F0C),
+    errorContainer = Color(0xFF571F1B),
+    onErrorContainer = Color(0xFFF1B7B3),
     background = DarkBg,
     onBackground = DarkText,
     surface = DarkSurface,
@@ -94,6 +98,10 @@ private val LightScheme = lightColorScheme(
     onPrimaryContainer = Color(0xFF00391F),
     secondaryContainer = Color(0xFFF0F1EE),
     onSecondaryContainer = Color(0xFF4A4E52),
+    error = Color(0xFFC63A31),                 // 浅色下加深一档：白底对比 ≥4.5:1，色相与夜间品牌失败色一致
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF7D9D6),
+    onErrorContainer = Color(0xFF5C1A15),
     background = LightBg,
     onBackground = LightText,
     surface = LightSurface,
@@ -115,6 +123,25 @@ val MonoStyle = TextStyle(
     fontSize = 12.sp,
     fontWeight = FontWeight.Normal
 )
+
+/**
+ * 圆角令牌（UI 优化方案 P0）：所有非玻璃界面组件复用同一套三档。
+ * 玻璃导航 / 输入栏自有圆角（22 / 26dp）不并入，保持玻璃形态独立。
+ */
+object UiRadius {
+    val Small = 8.dp    // 标签胶囊、小按钮、输入框、附件文件胶囊、顶栏小按钮
+    val Medium = 12.dp  // 工具卡片、模型行、列表条目、Skill 市场入口卡
+    val Large = 16.dp   // 设置卡片、主列表卡片、弹窗主体
+}
+
+/** 间距令牌（UI 优化方案 P0）：统一到 4 的倍数档位，组件不再写零散 dp */
+object UiSpacing {
+    val XS = 4.dp
+    val S = 8.dp
+    val M = 12.dp
+    val L = 16.dp
+    val XL = 24.dp
+}
 
 /**
  * 页面底色：整页统一纯色，跟随明暗主题，不做渐变晕染。

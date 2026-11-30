@@ -111,10 +111,10 @@ fun AppDialog(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(UiRadius.Large),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                shadowElevation = 18.dp,
+                shadowElevation = 14.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     // 吃掉弹窗内的点击，防穿透到遮罩误关

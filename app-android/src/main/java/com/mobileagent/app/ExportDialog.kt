@@ -242,7 +242,7 @@ fun ExportDialog(
                     EXPORT_FORMATS.forEach { (key, label) ->
                         Surface(
                             onClick = { fmt = key },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(UiRadius.Small),
                             color = if (fmt == key) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                             else MaterialTheme.colorScheme.surfaceVariant,
                             border = androidx.compose.foundation.BorderStroke(
@@ -261,7 +261,7 @@ fun ExportDialog(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(UiRadius.Small),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
