@@ -1,7 +1,7 @@
 {
-  "version": "0.8.99",
-  "code": 135,
-  "notes": "技能安装可视化进度：聊天里粘贴 SkillHub 安装链接点「下载并安装」后，弹窗变为实时进度（连接服务器 → 下载技能包带百分比 → 校验格式 → 解压写入 → 适配分析），装完自动关闭；Skill 库 zip 导入同样显示阶段进度条。安装结果会注明该技能「已自动适配移动端」（正文命中桌面特征时）。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.99/yansui-ai-0.8.99-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.99/yansui-ai-0.8.99-release.apk"
+  "version": "0.8.100",
+  "code": 136,
+  "notes": "无法适配的技能怎么办：新增兼容性分级。安装时静态分析正文，命中硬伤依赖（Node/Python 运行时、包管理器装依赖、浏览器/GUI 自动化、Docker、本地服务端口监听）会在安装结果里明确警示「核心功能可能无法在手机上运行」；注入模型时对这类硬伤技能下死命令：核心依赖缺失时如实告知用户无法完成及原因，禁止硬做或假装已完成。其余特征仍走等效方法降级。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.100/yansui-ai-0.8.100-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.100/yansui-ai-0.8.100-release.apk"
 }
