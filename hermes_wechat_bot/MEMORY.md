@@ -500,3 +500,13 @@
 - 验证：实测 curl SkillHub /download/zh 返回 13.9KB zip，内部 `zh/SKILL.md`(17KB)+`zh/CLS-Certify-Report.md`(9KB)，解压剥离逻辑与之一致
 - 注意：另有 `请根据 https://skillhub.cn/install/skillhub.md，安装 @user/xxx` 这种指向 CLI 规范文档的提示词（不含 /download/），当前未接管，会走模型流程；如用户反馈再补友好提示。SkillLoader 用 name: 取技能名，缺失则退回目录名，故 slug-only 的 SKILL.md 也能装
 - 本轮仍无真机在线（adb devices 为空，用户开了无线调试但未 adb pair/connect），跳过冒烟如实标注；编译通过即发版
+
+## 2026-11-30 v0.8.90 真机联调：输入栏三连修（首次真机冒烟）
+- 突破：用户无线调试配对里已有本机（24447@MOYAN），`adb connect <手机IP:端口>` 直连成功（D:/platform-tools/adb.exe，无需再 pair）。坑：每次 Bash 调用 adb server 都重启，connect 和后续命令必须串在同一条命令里；`/sdcard/...` 会被 Git Bash 路径改写，要写 `//sdcard/...`；uiautomator dump + 解析 bounds 是给 Compose 界面定位点击坐标的最可靠手段（截图估算坐标会偏）
+- 真机（Xiaomi 15 / Android 16，1200x2670@520dpi）冒烟通过：0.8.89 装包成功、无崩溃、附件抽屉浮起卡片正常、检查更新显示已是最新、设置页轮数=40（迁移生效）
+- 真机复现两个老 bug 并修复：
+  1. **收键盘瞬间输入条掉进导航栏再弹回**：根因是收键盘时 navInset 用「isImeVisible 布尔 + 200ms 补间」补 86dp，比系统 imePadding 收缩慢半拍 → 总占位短暂小于终值。正解：放弃自管动画，改为实时读 `WindowInsets.ime.getBottom(density)`，input = max(bottomInset-ime, 0)，总占位 = max(ime, navInset)，与键盘动画严格同曲线、单调不回落。注意 `WindowInsets.ime`/`isImeVisible` 是 @Composable，不能在 LaunchedEffect 里读，要在外层取 density
+  2. **键盘开着点「＋」输入法不收回**：`focusManager.clearFocus()+keyboard.hide()` 不够——输入框仍持焦点、下一帧键盘又被顶回。正解：`clearFocus(force = true)` + withFrameNanos 等 1 帧 + hide，再 delay(80) 后用 `WindowCompat.getInsetsController(activity.window, decorView).hide(Type.ime())` 兜底
+  3. 顺带：抽屉加「点外部关闭」——attachOpen 提升到 ChatScreen 顶层，消息区盖一层透明 clickable 遮罩（indication=null），不用 Popup 以免回到收键盘跳变的老路
+- 教训：真机自动化测试期间用户可能在用手机，tap 前必须 `dumpsys window | grep mCurrentFocus` 确认前台是目标应用——本轮两次 tap 打进了用户正在用的微信（一次误输入已当场清掉，没发出去）
+- 发版：git push 仍 502，release 与远程 update.json 照旧走 gh api/gh release API 通道；本地领先 2 提交待代理恢复后 rebase 补推
