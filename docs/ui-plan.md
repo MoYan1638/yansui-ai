@@ -55,5 +55,6 @@
 ## 执行进度
 
 - **P0 完成（v0.8.86）**：令牌落地、error 色收编、图标全量矢量化、圆角全量归档、气泡 padding 归档、AppDialog 阴影收敛。
+- **v0.8.87/v0.8.90 抽屉与输入栏**：附件抽屉定稿为「内联布局 + 独立浮起卡片」（190dp 靠左、UiRadius.Large、玻璃同输入栏）；v0.8.90 真机修复收键盘掉进导航栏（input = max(navInset−ime,0)，与键盘动画同曲线）、点＋自动收键盘（force 清焦点 + insetsController 兜底）、点外部关闭抽屉（消息区透明遮罩，弃 Popup）。
 - P1 待做：缓动曲线统一、时长四档收敛、引导页步骤口径、chip/表单细节。
 - P2 待做：reduced-motion、StaggerIn 重播策略、空态层级、逐屏回归。
