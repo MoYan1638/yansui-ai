@@ -536,3 +536,9 @@
 - 正解：去掉遮罩，把单击监听挂到 LazyColumn 自己的 modifier 链上：`.pointerInput(attachOpen) { if (attachOpen) detectTapGestures { attachOpen = false } }`。detectTapGestures 只拦 tap 不拦拖动，滚动照常
 - 通用教训：**Compose 里给"点外部关闭"盖全屏遮罩时，遮罩会同时吃掉滚动/拖动手势**；要保留滚动的场景必须把 tap 监听挂到可滚动容器本身（或用 awaitPointerEventScope 判断位移量），别用 clickable 遮罩
 - 小坑：升版本号 sed 后忘了重新构建就 cp 旧 APK 安装，真机 versionName 停在旧值；装包前先确认 `dumpsys package` 的 versionCode/Name 与构建产物一致
+
+## 2026-11-30 v0.8.96 Skill 库三连修（zip 描述缺失/卡片溢出/删除）
+- zip 导入技能描述显示成 `|-`：SkillHub zip 的 front-matter 用 YAML 块标量（description: |- 多行缩进块），旧 field() 正则只认单行。SkillLoader.field() 补块标量分支：识别 `|`/`|-`/`>`/`>-` 指示符后收集连续缩进行拼成一段（take(400) 防超长）。教训：**解析第三方 YAML front-matter 必须处理块标量**，`|-` 是最常见多行写法
+- 卡片溢出：长技能名 + 类别/自定义 chips + Switch 挤爆一行。两个修法都可复用：①标题 Text 加 `Modifier.weight(1f, fill = false)`——占满剩余空间且过长换行（fill=false 保持自然宽度）；②横排 chips 换 `FlowRow`（ExperimentalLayoutApi）窄屏自动换行
+- 删除技能：AgentEngine.deleteSkill——Files.walk 逆序递归删目录 + 清 disabledSkills 开关状态 + refreshSkills；内置技能（builtinSkills）硬拒绝；UI 用 combinedClickable 长按卡片弹 AppDialog。注意 combinedClickable 需要 ExperimentalFoundationApi 和 interactionSource/indication=null（避免涟漪叠 Surface 边框怪异）
+- 小坑：Screens.kt 里 MutableInteractionSource 之前一直用全限定名，新建代码写短名忘了补 import
