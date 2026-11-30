@@ -83,6 +83,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -1214,6 +1215,8 @@ fun ChatScreen(
     var lastTurnPrompt by remember { mutableStateOf<String?>(null) } // 上一轮纯文本 prompt（重新生成用）
     var skillOffer by remember { mutableStateOf<String?>(null) } // 分享内容疑似 SKILL.md，待确认保存为技能
     var skillUrlOffer by remember { mutableStateOf<String?>(null) } // SkillHub 安装提示词里的 zip 下载链接，待确认下载安装
+    var skillInstallStage by remember { mutableStateOf<String?>(null) } // 安装阶段（可视化进度）
+    var skillInstallFrac by remember { mutableStateOf<Float?>(null) } // 下载分数（0..1，null=不确定）
     // 多模态：待发送的图片列表（Uri + 缩略图），随下一条消息发出，发出即清
     var pendingImages by remember { mutableStateOf<List<PendingImage>>(emptyList()) }
     var pendingFiles by remember { mutableStateOf<List<PendingFile>>(emptyList()) }
@@ -2342,28 +2345,55 @@ fun ChatScreen(
     // SkillHub 安装提示词：确认后由 App 下载 zip 并解压安装（不再交给模型调工具，避免二进制读取异常）
     if (skillUrlOffer != null) {
         val url = skillUrlOffer!!
+        val installing = skillInstallStage != null
         AppDialog(
-            onDismissRequest = { skillUrlOffer = null },
-            title = { Text("安装技能？") },
+            onDismissRequest = { if (!installing) skillUrlOffer = null },
+            title = { Text(if (installing) "正在安装技能" else "安装技能？") },
             text = {
-                Text(
-                    "检测到技能安装链接：\n$url\n\n将自动下载并安装，装好后到 Skill 库打开开关即可使用（重名会覆盖）。"
-                )
+                Column {
+                    if (!installing) {
+                        Text(
+                            "检测到技能安装链接：\n$url\n\n将自动下载并安装，装好后到 Skill 库打开开关即可使用（重名会覆盖）。"
+                        )
+                    } else {
+                        Text(
+                            skillInstallStage ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val frac = skillInstallFrac
+                        if (frac != null) {
+                            LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    skillUrlOffer = null
-                    toast("正在下载技能包…")
-                    Thread {
-                        val r = engine.installSkillFromUrl(url)
-                        main.post {
-                            toast(r.getOrNull() ?: "安装失败：${r.exceptionOrNull()?.message ?: "未知错误"}")
-                        }
-                    }.start()
-                }) { Text("下载并安装") }
+                if (!installing) {
+                    TextButton(onClick = {
+                        skillInstallStage = "连接服务器"
+                        skillInstallFrac = null
+                        Thread {
+                            val r = engine.installSkillFromUrl(url) { stage, frac ->
+                                skillInstallStage = stage
+                                skillInstallFrac = frac
+                            }
+                            main.post {
+                                skillInstallStage = null
+                                toast(r.getOrNull() ?: "安装失败：${r.exceptionOrNull()?.message ?: "未知错误"}")
+                                if (r.isSuccess) skillUrlOffer = null
+                            }
+                        }.start()
+                    }) { Text("下载并安装") }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { skillUrlOffer = null }) { Text("取消") }
+                if (!installing) {
+                    TextButton(onClick = { skillUrlOffer = null }) { Text("取消") }
+                }
             }
         )
     }

@@ -1202,19 +1202,26 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     .padding(vertical = 4.dp)
             )
         }
-        // 本地 zip 导入：SkillHub 下载的 zip / 别处拿到的技能包，不走聊天 Prompt 直接装
+        // 本地 zip 导入：SkillHub 下载的 zip / 别处拿到的技能包，不走聊天 Prompt 直接装（带可视化安装进度）
         val zipScope = rememberCoroutineScope()
         var zipMsg by remember { mutableStateOf<String?>(null) }
+        var installStage by remember { mutableStateOf<String?>(null) }
+        var installFrac by remember { mutableStateOf<Float?>(null) }
         val zipLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.GetContent()
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            zipScope.launch {
+            zipMsg = null
+            zipScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 zipMsg = runCatching {
                     val bytes = skCtx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
                     val fallback = (uri.lastPathSegment ?: "").substringAfterLast('/').removeSuffix(".zip")
-                    engine.installSkillZipBytes(bytes, fallback).getOrElse { e -> e.message ?: "安装失败" }
+                    engine.installSkillZipBytes(bytes, fallback) { stage, frac ->
+                        installStage = stage
+                        installFrac = frac
+                    }.getOrElse { e -> e.message ?: "安装失败" }
                 }.getOrElse { e -> "读取文件失败：${e.message}" }
+                installStage = null
                 skills = engine.skills
             }
         }
@@ -1238,7 +1245,30 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     .padding(vertical = 4.dp)
             )
         }
-        zipMsg?.let { msg ->
+        if (installStage != null) {
+            // 安装中：阶段文字 + 进度条（下载阶段有真实分数，本地阶段不确定进度）
+            Surface(
+                shape = RoundedCornerShape(UiRadius.Medium),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Text(
+                        "正在安装技能 · $installStage",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val frac = installFrac
+                    if (frac != null) {
+                        LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        } else zipMsg?.let { msg ->
             Text(
                 msg,
                 style = MaterialTheme.typography.bodySmall,

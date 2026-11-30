@@ -7,6 +7,7 @@ import com.mobileagent.core.ModelClient
 import com.mobileagent.core.ModelConfig
 import com.mobileagent.core.Skill
 import com.mobileagent.core.SkillLoader
+import com.mobileagent.core.SkillAdapter
 import com.mobileagent.core.readTextCompat
 import com.mobileagent.core.appendTextCompat
 import com.mobileagent.core.writeTextCompat
@@ -177,10 +178,15 @@ class AgentEngine(
      * 从 SkillHub 的「帮我下载并安装这个SKILL:<链接>」zip 下载地址安装技能：
      * 下载 zip → 解压找 SKILL.md（连同 references 等附加文件按相对路径落盘）→ 写入技能目录 → 刷新。
      * 之前交给模型自己下载解压会因 zip 是二进制而报「工具执行异常」，这里由 App 直接接管。IO 线程调用。
+     * onProgress：阶段名 + 可空分数（0..1，null=不确定进度），供 UI 画可视化进度条。
      * 返回 Result：成功为提示文案，失败为异常（message 给 UI 展示）。
      */
-    fun installSkillFromUrl(url: String): Result<String> = runCatching {
+    fun installSkillFromUrl(
+        url: String,
+        onProgress: (stage: String, fraction: Float?) -> Unit = { _, _ -> }
+    ): Result<String> = runCatching {
         require(url.startsWith("https://")) { "只支持 https 链接" }
+        onProgress("连接服务器", null)
         val conn = java.net.URI.create(url).toURL().openConnection() as java.net.HttpURLConnection
         conn.connectTimeout = 30_000
         conn.readTimeout = 60_000
@@ -189,18 +195,38 @@ class AgentEngine(
         val bytes = try {
             val code = conn.responseCode
             if (code !in 200..299) throw IllegalStateException("下载失败 HTTP $code")
-            conn.inputStream.use { it.readBytes() }
+            onProgress("下载技能包", 0f)
+            val total = conn.contentLengthLong
+            conn.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16_384)
+                var read = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    read += n
+                    if (total > 0) onProgress("下载技能包", (read / total.toDouble()).toFloat().coerceIn(0f, 1f))
+                }
+                out.toByteArray()
+            }
         } finally {
             conn.disconnect()
         }
-        installSkillZipBytes(bytes, url.substringAfterLast('/').ifBlank { null }).getOrThrow()
+        installSkillZipBytes(bytes, url.substringAfterLast('/').ifBlank { null }, onProgress).getOrThrow()
     }
 
     /**
      * 从本地 zip 字节安装技能（Skill 库「导入 zip」入口 / URL 安装共用解压逻辑）。
      * fallbackName：zip 里 front-matter 没有 name/slug 时用的兜底名。
+     * onProgress：阶段回调（校验格式/解压写入/适配分析），进度条可视化用。
      */
-    fun installSkillZipBytes(bytes: ByteArray, fallbackName: String?): Result<String> = runCatching {
+    fun installSkillZipBytes(
+        bytes: ByteArray,
+        fallbackName: String?,
+        onProgress: (stage: String, fraction: Float?) -> Unit = { _, _ -> }
+    ): Result<String> = runCatching {
+        onProgress("校验格式", null)
         // zip 魔数 PK\x03\x04：不是 zip 就明确告知（常见于选错文件/链接失效）
         if (bytes.size < 4 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte())
             throw IllegalStateException("所选文件不是 zip 技能包（${bytes.size} 字节）")
@@ -226,6 +252,7 @@ class AgentEngine(
             }
         }
         val body = skillMd ?: throw IllegalStateException("压缩包里没有 SKILL.md，无法作为技能安装")
+        onProgress("解压写入", null)
         // front-matter 字段：老格式用 name:，SkillHub 新格式常用 slug:（没有则退回调用方给的兜底名）
         fun fmField(key: String) = Regex("(?m)^$key:\\s*(.+)$").find(body)
             ?.groupValues?.get(1)?.trim()?.trim('"', '\'')?.take(40)
@@ -251,8 +278,13 @@ class AgentEngine(
             Files.write(target, content)
             extra++
         }
+        // 移动端适配预检：与注入时同一套分析，提前告知该技能会附哪些适配条目
+        onProgress("适配分析", null)
+        val adaptHit = SkillLoader.loadAll(skillsDir)
+            .firstOrNull { it.name == name }?.let { SkillAdapter.notesFor(it) != null } == true
         refreshSkills()
-        "技能「$name」已安装${if (extra > 0) "（含 $extra 个附加文件）" else ""}，到 Skill 库打开开关即可使用"
+        "技能「$name」已安装${if (extra > 0) "（含 $extra 个附加文件）" else ""}" +
+            (if (adaptHit) "，已自动适配移动端" else "") + "，到 Skill 库打开开关即可使用"
     }
 
     /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI。带图时走多模态，支持一次多张 */
