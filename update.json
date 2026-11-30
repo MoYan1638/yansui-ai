@@ -1,7 +1,7 @@
 {
-  "version": "0.8.93",
-  "code": 129,
-  "notes": "修敏感操作确认的一个坑：授权弹窗超过 120 秒没点，后台其实已按「拒绝」处理、工具卡片先显示失败，但弹窗还挂在屏幕上——这时候再点「同意」就落空，看起来像「同意了还是失败」。现在超时会自动撤掉弹窗并把卡片标为「确认超时」，文案也说明清楚。含 0.8.92 全部修复。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.93/yansui-ai-0.8.93-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.93/yansui-ai-0.8.93-release.apk"
+  "version": "0.8.94",
+  "code": 130,
+  "notes": "修 Shizuku 已授权但命令仍失败：之前把 App 私有目录当命令工作目录传给 Shizuku，而 shell 用户根本无权访问该目录（真机验证 Permission denied），统一改为 /sdcard，并把真实报错原样透出。新增：Skill 库「从 zip 导入技能包」，本地 zip 文件直接装，不用再走聊天 Prompt。附件抽屉玻璃与输入栏参数完全同步。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.94/yansui-ai-0.8.94-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.94/yansui-ai-0.8.94-release.apk"
 }
