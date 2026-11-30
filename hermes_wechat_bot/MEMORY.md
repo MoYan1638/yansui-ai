@@ -510,3 +510,10 @@
   3. 顺带：抽屉加「点外部关闭」——attachOpen 提升到 ChatScreen 顶层，消息区盖一层透明 clickable 遮罩（indication=null），不用 Popup 以免回到收键盘跳变的老路
 - 教训：真机自动化测试期间用户可能在用手机，tap 前必须 `dumpsys window | grep mCurrentFocus` 确认前台是目标应用——本轮两次 tap 打进了用户正在用的微信（一次误输入已当场清掉，没发出去）
 - 发版：git push 仍 502，release 与远程 update.json 照旧走 gh api/gh release API 通道；本地领先 2 提交待代理恢复后 rebase 补推
+
+## 2026-11-30 v0.8.91 抽屉撑爆输入栏玻璃（用户截图反馈「没修好」）
+- 用户截图：抽屉打开后输入栏玻璃变成一大团、吞掉抽屉卡片——"弹窗正常了，输入栏还是有问题"
+- 根因：抽屉 AnimatedVisibility 一直放在**输入胶囊玻璃 Column 内部**（drawBackdrop+Capsule 那层），抽屉一开容器被撑高，Capsule 圆弧随高度膨胀成大团玻璃；抽屉自己的玻璃卡片叠在里面，观感"融合"
+- 教训：v0.8.87/0.8.90 反复调抽屉观感却没动它的**层级位置**——视觉问题先查"玻璃画在哪层"，内容在玻璃容器里就注定跟着膨胀，改 padding/宽度都是白调
+- 正解：抽屉移出玻璃胶囊，作为外层输入 Column 的兄弟节点（独立 drawBackdrop 小卡片），输入胶囊恢复单行 Capsule
+- adb 真机安装无需唤醒前台：install 静默生效，不打断用户当前应用；装完用 dumpsys package 查 versionName 确认
