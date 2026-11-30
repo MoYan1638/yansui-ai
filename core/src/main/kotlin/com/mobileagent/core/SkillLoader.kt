@@ -40,9 +40,24 @@ object SkillLoader {
         val text = md.readTextCompat()
         val fmMatch = frontMatterRegex.find(text) ?: return null
         val fm = fmMatch.groupValues[1]
-        fun field(key: String): String? =
-            Regex("""^\s*$key\s*:\s*(.+)$""", RegexOption.MULTILINE).find(fm)
-                ?.groupValues?.get(1)?.trim()
+        fun field(key: String): String? {
+            val single = Regex("""^\s*$key\s*:\s*(.+)$""", RegexOption.MULTILINE).find(fm)
+                ?.groupValues?.get(1)?.trim()?.trim('"', '\'')
+            // YAML 块标量指示符（description: |- / > 等）：值在下面几行缩进块里
+            val isBlockIndicator = single != null && Regex("""^[|>][+-]?$""").matches(single)
+            if (single != null && !isBlockIndicator) return single
+            // 收集 key: 下的连续缩进行，拼成一段（SkillHub 的 zip 包常用 description: |- 多行块）
+            val block = Regex("""^\s*$key\s*:\s*[|>][+-]?\s*\r?\n((?:[ \t]+[^\r\n]*\r?\n?)+)""", RegexOption.MULTILINE)
+                .find(fm)?.groupValues?.get(1)
+            if (isBlockIndicator) {
+                return block?.lines()
+                    ?.mapNotNull { it.trim().takeIf { l -> l.isNotBlank() } }
+                    ?.joinToString(" ")?.take(400) ?: ""
+            }
+            return block?.lines()
+                ?.mapNotNull { it.trim().takeIf { l -> l.isNotBlank() } }
+                ?.joinToString(" ")?.take(400)
+        }
         val name = field("name") ?: dir.fileName.toString()
         val description = field("description") ?: ""
         val category = field("category") ?: ""

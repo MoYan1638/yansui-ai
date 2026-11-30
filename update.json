@@ -1,7 +1,7 @@
 {
-  "version": "0.8.95",
-  "code": 131,
-  "notes": "修附件抽屉打开后聊天记录无法滑动：之前「点外部关闭抽屉」用了一层盖在消息区上的透明遮罩，把滚动手势也一起吃掉了。现在改为直接在消息列表上监听单击来收起抽屉，滚动完全不受影响，点一下消息区照样能关抽屉。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.95/yansui-ai-0.8.95-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.95/yansui-ai-0.8.95-release.apk"
+  "version": "0.8.96",
+  "code": 132,
+  "notes": "Skill 库三项修复：① zip 导入的技能描述解析不出（YAML 多行块 |- 没处理，SkillHub zip 常用这种格式），现在能正确提取；② 技能卡片组件溢出：长技能名不再把标签和开关挤出卡片（过长自动换行），工具授权 chips 窄屏自动换行；③ 新增删除技能：长按技能卡片弹确认框即可删除（含附加文件，内置技能不可删）。教程里补充了 zip 导入与长按删除说明。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.96/yansui-ai-0.8.96-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.96/yansui-ai-0.8.96-release.apk"
 }

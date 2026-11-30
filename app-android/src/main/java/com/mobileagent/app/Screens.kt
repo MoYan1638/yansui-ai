@@ -1,6 +1,8 @@
 package com.mobileagent.app
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -29,6 +31,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import kotlin.math.abs
@@ -1117,6 +1120,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var query by remember { mutableStateOf("") }
     var confirmSkill by remember { mutableStateOf<Skill?>(null) }
     var showTutor by remember { mutableStateOf(false) } // SkillHub 安装教程弹窗
+    var deleteSkillTarget by remember { mutableStateOf<Skill?>(null) } // 长按卡片弹删除确认
     var version by remember { mutableIntStateOf(0) } // 开关切换后强制刷新计数
 
     fun effectiveEnabled(skill: Skill) =
@@ -1250,7 +1254,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "在 SkillHub 打开想装的技能详情页 → 点「复制 Prompt」→ 回到言岁AI，粘贴到聊天输入框 → 点发送 → 弹出「保存为技能」确认即可。",
+                            "在 SkillHub 打开想装的技能详情页 → 点「复制 Prompt」→ 回到言岁AI，粘贴到聊天输入框 → 点发送 → 弹出「保存为技能」确认即可。\n\n也可以直接下载技能 zip 后用上方「从 zip 导入技能包」安装。\n\n删除已装技能：长按技能卡片弹确认框（内置技能不可删）。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1309,25 +1313,36 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(14.dp)) {
+                    Column(
+                        Modifier
+                            .padding(14.dp)
+                            // 长按卡片删除已装技能（内置技能不可删，弹确认后执行）
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onLongClick = { deleteSkillTarget = skill },
+                                onClick = {}
+                            )
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 skill.name,
                                 style = MonoStyle,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                // 名字占满剩余空间、过长自动换行：不再把标签/开关挤出卡片（真机复现）
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Spacer(Modifier.width(8.dp))
                             TagChip(skill.category.ifBlank { "陪伴" }, dim = true)
+                            Spacer(Modifier.width(4.dp))
                             if (skill.name in engine.builtinSkills) {
-                                Spacer(Modifier.width(4.dp))
                                 TagChip("内置", accent = true)
                             } else {
-                                Spacer(Modifier.width(4.dp))
                                 TagChip("自定义", dim = true)
                             }
-                            Spacer(Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
                             Switch(
                                 checked = switched,
                                 // gate 未确认：先走合规弹窗；确认后自动开
@@ -1349,20 +1364,20 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 授权 chips 用 FlowRow：窄屏放不下自动换行，不再横向溢出
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Text(
                                 "工具授权",
                                 style = MonoStyle,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.width(8.dp))
                             TagChip("文件读写", accent = true)
-                            Spacer(Modifier.width(6.dp))
                             TagChip("HTTP", accent = true)
-                            Spacer(Modifier.width(6.dp))
                             TagChip("记忆", accent = true)
-                            Spacer(Modifier.width(6.dp))
                             TagChip("命令行·关闭", dim = true)
                         }
                     }
@@ -1390,6 +1405,28 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             },
             dismissButton = {
                 TextButton(onClick = { confirmSkill = null }) { Text("取消") }
+            }
+        )
+    }
+
+    // 删除技能确认（长按卡片触发；内置技能在引擎侧拒绝，不进这个弹窗）
+    deleteSkillTarget?.let { skill ->
+        AppDialog(
+            onDismissRequest = { deleteSkillTarget = null },
+            title = { Text("删除技能") },
+            text = {
+                Text("删除「${skill.name}」？技能目录（含附加文件）会被一并移除，此操作不可恢复。\n\n长按技能卡片随时可以再调出这个弹窗。")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    engine.deleteSkill(skill.name)
+                    skills = engine.skills
+                    version++
+                    deleteSkillTarget = null
+                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteSkillTarget = null }) { Text("取消") }
             }
         )
     }

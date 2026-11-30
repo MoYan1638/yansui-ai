@@ -899,6 +899,25 @@ class AgentEngine(
         saveSkillState()
     }
 
+    /** 删除已安装技能（含整个技能目录）；内置技能不允许删，任务执行中拒绝 */
+    fun deleteSkill(name: String): Boolean {
+        if (busy.get()) return false
+        if (name in builtinSkills) return false
+        val dir = skillsDir.resolve(name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_"))
+        if (!java.nio.file.Files.exists(dir)) return false
+        val ok = runCatching {
+            // 递归删除技能目录（含 references/ 等附加文件），从深到浅
+            java.nio.file.Files.walk(dir)
+                .sorted(java.util.Comparator.reverseOrder())
+                .forEach { java.nio.file.Files.deleteIfExists(it) }
+        }.isSuccess
+        if (!ok) return false
+        disabledSkills.remove(name) // 开关状态一并清掉
+        saveSkillState()
+        refreshSkills()
+        return true
+    }
+
     /** 清空长期记忆文件；任务执行中返回 false */
     fun clearMemory(): Boolean {
         if (busy.get()) return false
