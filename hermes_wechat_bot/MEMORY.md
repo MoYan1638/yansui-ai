@@ -561,3 +561,11 @@
 - 适配预检顺手做进安装结果：解压完用 SkillLoader+SkillAdapter.notesFor 预检，成功文案注明"已自动适配移动端"
 - 坑：ChatScreen 只 import 了 CircularProgressIndicator，LinearProgressIndicator 也要单独 import；M3 新 API 是 `LinearProgressIndicator(progress = { frac })` lambda 形式
 - zip 导入的 IO 从 main 挪到 Dispatchers.IO（读文件+解压不该阻塞重组）
+
+## 2026-11-30 v0.8.100 技能兼容性分级（无法适配的怎么办）
+- 用户追问"无法适配的技能呢"：适配层只让模型"换方法"不够——模型可能硬撑着假装完成。补两层：
+  1. 安装时警示：SkillAdapter.hardPatterns（node/python 运行时、npm install、playwright/selenium/pyautogui、docker、本地服务端口监听）命中 → 安装结果附「⚠️ 核心功能可能无法在手机上运行」，不阻止安装（说明里可能仍有可用部分）
+  2. 注入时死命令：notesFor 对硬伤技能追加"核心依赖缺失时如实说明无法完成及原因，禁止硬做或假装已完成"——防幻觉完成比降级建议更重要
+- 分级逻辑：hardLimits 非空=受限（警示+死命令）；仅 patternNotes=可降级（等效方法）；两者皆无=完全兼容
+- bug 修复：Kotlin raw string 里 `C:////` 是正则双反斜杠（匹配两个 \ 字符），`C:/Users` 一个反斜杠根本匹配不上——**raw string 里正则的 \ 转义就是字面一个 \，别再双写**
+- 发版小坑：gh release notes 里含 `C:/` 时 Git Bash 把它当路径展开报 "C:/: Is a directory"（release 本身创建成功，notes 丢失部分内容）；含反斜杠的文本写进 notes 要小心
