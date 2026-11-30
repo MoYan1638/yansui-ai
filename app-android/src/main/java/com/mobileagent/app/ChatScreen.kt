@@ -10,6 +10,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.Base64
 import com.mobileagent.core.WebReader
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,7 +57,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -96,6 +97,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -1147,18 +1149,18 @@ fun ChatScreen(
 ) {
     val items = remember { mutableStateListOf<ChatItem>() }
 
-    // 键盘弹起时底部导航胶囊被键盘顶掉，navInset 不该再预留，
-    // 否则整个输入区会被多抬 86dp，和键盘之间空出一大截。
-    // 注意 isImeVisible 是 boolean、翻转是瞬时的，而 imePadding() 是平滑动画；
-    // 若 inset 直接跳变，收键盘瞬间输入栏会先弹上去再被 imePadding 拉回 → 抖动。
-    // 用动画平滑过渡，让它和 imePadding 的收缩同步。
-    val imeVisible = WindowInsets.isImeVisible
-    val insetProgress by animateFloatAsState(
-        targetValue = if (imeVisible) 0f else 1f,
-        animationSpec = tween(200, easing = FastOutSlowInEasing),
-        label = "inputBottomInset"
-    )
-    val inputBottomInset = bottomInset * insetProgress
+    // 键盘弹起时底部导航胶囊被键盘顶掉，navInset 不该再预留，否则输入区会被多抬 86dp；
+    // 但收键盘时若让 86dp 自己补一段动画，它会比 imePadding 的收缩慢半拍 →
+    // 输入条先掉进导航栏再弹回来（真机 0.8.89 复现）。
+    // 所以不再用「布尔 + 补间」，而是拿实时 IME 高度算：input = max(navInset - ime, 0)，
+    // 总占位 = imePadding + input = max(ime, navInset)，与键盘动画严格同曲线、单调不回落。
+    // 附加「＋」抽屉开关：提升到这一层，消息区才能盖一层"点外部关闭"的透明遮罩
+    var attachOpen by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    val densityRef = LocalDensity.current
+    val imeBottom = with(densityRef) { WindowInsets.ime.getBottom(this).toDp() }
+    val inputBottomInset = (bottomInset - imeBottom).coerceAtLeast(0.dp)
 
     // 从显示流恢复完整对话（含历史话题分隔；手机杀后台/退出重开后记录仍在）
     val listState = rememberLazyListState() // 提前声明：恢复历史后要直接跳底
@@ -1852,6 +1854,18 @@ fun ChatScreen(
             )
         }
 
+        // 抽屉开着时，点消息区任意处收起：符合"弹窗抽屉"直觉，且不依赖 Popup 以免收键盘跳变
+        if (attachOpen) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { attachOpen = false }
+            )
+        }
+
         // 输入栏：悬浮柔光玻璃胶囊（原型：input-chip + 方形 accent 发送键）
         Column(
             modifier = Modifier
@@ -2118,8 +2132,25 @@ fun ChatScreen(
                     }
                     // 附加「＋」抽屉：仍走内联布局（跟输入条一起被 imePadding 平滑推拉，收键盘不跳变），
                     // 但视觉做成独立浮起的小卡片：靠左、受限宽度、与输入栏留空隙，回到"弹窗抽屉"观感。
-                    var attachOpen by remember { mutableStateOf(false) }
-                    val focusManager = LocalFocusManager.current
+                    // 点「＋」要顺手把输入法收起来：只调 keyboard.hide() 不够——
+                    // 输入框仍持有焦点，下一帧又会把键盘顶回来（真机 0.8.89/0.8.90 复现）。
+                    // 所以先 force 清焦点，等一帧再收键盘；再兜一层 insetsController 直接关 IME。
+                    LaunchedEffect(attachOpen) {
+                        if (attachOpen) {
+                            focusManager.clearFocus(force = true)
+                            withFrameNanos { }
+                            keyboard?.hide()
+                            // 再兜一层：直接让 Activity 的 insetsController 关 IME。
+                            // basicTextField 收完焦点后 Compose 偶尔仍会把键盘顶回来，这层是保险。
+                            kotlinx.coroutines.delay(80)
+                            (ctxRef as? android.app.Activity)?.let {
+                                runCatching {
+                                    androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView)
+                                        .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+                                }
+                            }
+                        }
+                    }
                     AnimatedVisibility(
                         visible = attachOpen,
                         enter = fadeIn(tween(150)) + expandVertically(tween(180, easing = FastOutSlowInEasing)),
@@ -2169,10 +2200,6 @@ fun ChatScreen(
                         Surface(
                             onClick = {
                                 attachOpen = !attachOpen
-                                if (attachOpen) {
-                                    focusManager.clearFocus()
-                                    keyboard?.hide()
-                                }
                             },
                             enabled = !running,
                             shape = RoundedCornerShape(UiRadius.Small),
