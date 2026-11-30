@@ -2097,8 +2097,8 @@ fun ChatScreen(
                                 .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                         )
                     }
-                    // 附加「＋」抽屉：改成输入栏内联浮层（不再是独立 Popup 窗口），
-                    // 位置跟着输入条一起被 imePadding 平滑推拉，收键盘时不会先掉到导航栏再弹回。
+                    // 附加「＋」抽屉：仍走内联布局（跟输入条一起被 imePadding 平滑推拉，收键盘不跳变），
+                    // 但视觉做成独立浮起的小卡片：靠左、受限宽度、与输入栏留空隙，回到"弹窗抽屉"观感。
                     var attachOpen by remember { mutableStateOf(false) }
                     val focusManager = LocalFocusManager.current
                     AnimatedVisibility(
@@ -2108,7 +2108,8 @@ fun ChatScreen(
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)
+                                .width(190.dp)
                                 .then(
                                     if (realGlass) {
                                         Modifier.drawBackdrop(
@@ -2127,7 +2128,7 @@ fun ChatScreen(
                                             }
                                         )
                                     } else {
-                                        Modifier.glass(shape = RoundedCornerShape(UiRadius.Large), elevation = 12.dp)
+                                        Modifier.glass(shape = RoundedCornerShape(UiRadius.Large), elevation = 14.dp)
                                     }
                                 )
                         ) {
