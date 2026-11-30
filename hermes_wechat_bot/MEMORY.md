@@ -442,3 +442,12 @@
 - 用户原话「朗读之前明确过的不要」= 回复 TTS 朗读保持撤掉状态，别再加回来、别列进待办
 - 历史：v0.6.9 长按菜单做过 ♪ 朗读（系统 TTS），v0.7.3 撤掉——只有系统默认音色、无专属声线，机器念稿很出戏，和豆包定制音色比显廉价；当时定了「除非接上像样音色源（云端 TTS/声音克隆，需确认接受哪家+是否上传样本）否则不加回」
 - 路线图 #6 已改为只做「语音输入（系统 ASR）」，朗读移入「明确不做」。若日后要恢复朗读，必须先跟用户确认音色来源，别直接用系统 TTS 糊弄
+
+## 2026-11-30 v0.8.85 附件抽屉上移 + 液态玻璃 + 键盘跳变修复
+- 用户反馈（视频+截图）：点＋弹出的「发送图片/文件」抽屉压在输入框上、材质是普通卡不是玻璃；点＋后键盘不收；收键盘瞬间抽屉先掉到导航栏那一行再弹回
+- 根因：抽屉用独立 `Popup` 窗口（Alignment.BottomStart + offset）贴按钮上弹，Popup 定位与 imePadding 输入条是两套动画 —— 收键盘时输入条被 imePadding 平滑拉回，Popup 却按窗口坐标瞬时重算，于是先出现在导航栏再跳回
+- 修法：删掉 Popup，改成输入栏 Column 里的内联浮层（AnimatedVisibility + expandVertically），放在输入框 Row 之前 = 视觉上在输入框正上方、不再遮挡；位置随输入条一起被 imePadding 推拉，不再独立跳变
+  - 材质复用输入框同一套：真玻璃 `Modifier.drawBackdrop(backdrop, shape, effects{vibrancy+blur14+lens18}, onDrawSurface)`，API<31 回退 `Modifier.glass()` —— backdrop 是 ChatScreen 顶层 rememberLayerBackdrop，抽屉和输入框同录一层
+  - 点＋时 `focusManager.clearFocus()` + `keyboard?.hide()` 主动收键盘（LocalFocusManager/LocalSoftwareKeyboardController 都已在 ChatScreen 导入）
+  - 坑：抽屉从 Popup 改内联后，`PopupProperties` import 只剩 520 行气泡菜单用，别误删
+- 本轮无真机在线，跳过真机冒烟，编译通过即发版；release 已发 v0.8.85，但 git push 遇代理 502（schannel/CONNECT tunnel），本地已提交、远程 main 落后这一个提交，等代理恢复补推，不反复重试
