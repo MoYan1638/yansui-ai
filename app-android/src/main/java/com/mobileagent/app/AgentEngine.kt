@@ -164,6 +164,80 @@ class AgentEngine(
         true
     }.getOrDefault(false)
 
+    /**
+     * 从 SkillHub 的「帮我下载并安装这个SKILL:<链接>」zip 下载地址安装技能：
+     * 下载 zip → 解压找 SKILL.md（连同 references 等附加文件按相对路径落盘）→ 写入技能目录 → 刷新。
+     * 之前交给模型自己下载解压会因 zip 是二进制而报「工具执行异常」，这里由 App 直接接管。IO 线程调用。
+     * 返回 Result：成功为提示文案，失败为异常（message 给 UI 展示）。
+     */
+    fun installSkillFromUrl(url: String): Result<String> = runCatching {
+        require(url.startsWith("https://")) { "只支持 https 链接" }
+        val conn = java.net.URI.create(url).toURL().openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 30_000
+        conn.readTimeout = 60_000
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("User-Agent", "yansui-ai")
+        val bytes = try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IllegalStateException("下载失败 HTTP $code")
+            conn.inputStream.use { it.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+        // zip 魔数 PK\x03\x04：不是 zip 就明确告知（常见于链接失效返回网页/错误页）
+        if (bytes.size < 4 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte())
+            throw IllegalStateException("下载内容不是 zip 技能包（${bytes.size} 字节，可能是网页或错误页）")
+        // 解压：找最浅层的 SKILL.md 作为主文件，其余文件保留相对路径
+        var skillMd: String? = null
+        var skillMdDepth = Int.MAX_VALUE
+        val others = mutableListOf<Pair<String, ByteArray>>()
+        java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(bytes)).use { zis ->
+            var e = zis.nextEntry
+            while (e != null) {
+                if (!e.isDirectory) {
+                    val content = zis.readBytes()
+                    val parts = e.name.trimEnd('/').split('/')
+                    if (parts.last() == "SKILL.md" && parts.size < skillMdDepth) {
+                        skillMd = String(content, Charsets.UTF_8)
+                        skillMdDepth = parts.size
+                    } else {
+                        others += e.name to content
+                    }
+                }
+                zis.closeEntry()
+                e = zis.nextEntry
+            }
+        }
+        val body = skillMd ?: throw IllegalStateException("压缩包里没有 SKILL.md，无法作为技能安装")
+        // front-matter 字段：老格式用 name:，SkillHub 新格式常用 slug:（没有则退回 URL 末段）
+        fun fmField(key: String) = Regex("(?m)^$key:\\s*(.+)$").find(body)
+            ?.groupValues?.get(1)?.trim()?.trim('"', '\'')?.take(40)
+        val name = fmField("name") ?: fmField("slug")
+            ?: url.substringAfterLast('/').ifBlank { "skill_${System.currentTimeMillis()}" }
+        val dirName = name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_")
+        val dir = skillsDir.resolve(dirName)
+        Files.createDirectories(dir)
+        Files.writeString(dir.resolve("SKILL.md"), body)
+        var extra = 0
+        for ((rawName, content) in others) {
+            // 去掉与 SKILL.md 相同的顶层目录前缀（如 zh/SKILL.md → 其余 zh/xxx.md 剥成 xxx.md）
+            val trimmed = if (skillMdDepth > 1) {
+                val prefix = rawName.split('/').take(skillMdDepth - 1).joinToString("/") + "/"
+                if (rawName.startsWith(prefix)) rawName.removePrefix(prefix) else rawName
+            } else rawName
+            val clean = trimmed.trimStart('/')
+            if (clean.isBlank() || clean.startsWith("..")) continue
+            if (clean.endsWith("CLS-Certify-Report.md")) continue // SkillHub 附带的证书报告，不是技能内容，跳过
+            val target = dir.resolve(clean).normalize()
+            if (!target.startsWith(dir)) continue // zip slip 防护：禁止解压逃逸出技能目录
+            target.parent?.let { Files.createDirectories(it) }
+            Files.write(target, content)
+            extra++
+        }
+        refreshSkills()
+        "技能「$name」已安装${if (extra > 0) "（含 $extra 个附加文件）" else ""}，到 Skill 库打开开关即可使用"
+    }
+
     /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI。带图时走多模态，支持一次多张 */
     fun send(
         input: String,

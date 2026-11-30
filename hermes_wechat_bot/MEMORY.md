@@ -490,3 +490,13 @@
 - 坑：saveConfig 有多处调用（ModelPicker 切换/保存、首启引导、设置页），改默认值时必须逐一检查——切模型那两处不传会被默认值 40 覆盖用户的轮数偏好，要显式传 engine.config?.maxRounds
 - 分叉修复：v0.8.87 因 502 留下的 2921856(gh api 改 update.json) 与本地 3 提交分叉；代理恢复后 git fetch 成功 → rebase 理顺 → 统一 push（详见下方提交历史）
 - 本轮无真机在线跳过冒烟（如实标注），编译通过即发版
+
+## 2026-11-30 v0.8.89 SkillHub 装技能报「工具执行异常」
+- 现象：用户从 SkillHub 复制提示词发到言岁AI，一直报「工具执行异常」，装不上
+- 根因（关键认知）：SkillHub 详情页「复制 Prompt」复制的**不是 SKILL.md 全文**，而是自然语言指令 `帮我下载并安装这个SKILL:https://skillhub.cstcloud.cn/download/zh`（该 URL 返回 Content-Type: application/zip）。ChatScreen.send() 原来只在「以 --- 开头且含 name:」时拦截为 skillOffer（只有 SKILL.md 全文才命中），所以这类安装提示词漏给模型 → 模型自己调工具下载/读二进制 zip → executeTool 的 catch(Exception) 分支 → 「工具执行异常」
+- 正解：App 直接接管 zip 安装，不靠模型调工具
+  - AgentEngine.installSkillFromUrl(url)：HttpURLConnection 下载 → 校验 zip 魔数 PK\x03\x04 → ZipInputStream 解压 → 取**最浅层** SKILL.md 为主文件（SkillHub zip 实际结构是 `zh/SKILL.md`，演示/证书等在其同目录）→ name 取证优先 name: 再 slug: 再 URL 末段 → 剥掉顶层目录前缀写其余文件（跳过 CLS-Certify-Report.md 证书）→ zip slip 防护(target.startsWith(dir)) → refreshSkills()
+  - ChatScreen 加 detectSkillZipUrl()：仅当「含 SKILL」+「含 安装/install」+「链接含 /download/ 或 .zip」才接管，避免误判普通「读链接」；命中后弹 AppDialog 确认 → 后台 Thread 调 installSkillFromUrl → toast 结果
+- 验证：实测 curl SkillHub /download/zh 返回 13.9KB zip，内部 `zh/SKILL.md`(17KB)+`zh/CLS-Certify-Report.md`(9KB)，解压剥离逻辑与之一致
+- 注意：另有 `请根据 https://skillhub.cn/install/skillhub.md，安装 @user/xxx` 这种指向 CLI 规范文档的提示词（不含 /download/），当前未接管，会走模型流程；如用户反馈再补友好提示。SkillLoader 用 name: 取技能名，缺失则退回目录名，故 slug-only 的 SKILL.md 也能装
+- 本轮仍无真机在线（adb devices 为空，用户开了无线调试但未 adb pair/connect），跳过冒烟如实标注；编译通过即发版

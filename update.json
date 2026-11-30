@@ -1,7 +1,7 @@
 {
-  "version": "0.8.88",
-  "code": 124,
-  "notes": "会话轮数上限从 15 提到 40（规划器还占 1 轮，旧值长任务跑一半就断）；老配置自动迁移到新默认；设置→模型配置新增轮数调节（16-60 可调）。复杂任务可自行调高。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.88/yansui-ai-0.8.88-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.88/yansui-ai-0.8.88-release.apk"
+  "version": "0.8.89",
+  "code": 125,
+  "notes": "修复 SkillHub 装技能报「工具执行异常」：SkillHub 的安装提示词是「帮我下载并安装这个SKILL:<zip链接>」而非技能全文，之前漏给模型自己下载解压、二进制读不了就报错。现在 App 直接接管：识别安装提示词 → 下载 zip → 解压提取 SKILL.md（含附加文件）→ 装进 Skill 库。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.89/yansui-ai-0.8.89-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.89/yansui-ai-0.8.89-release.apk"
 }

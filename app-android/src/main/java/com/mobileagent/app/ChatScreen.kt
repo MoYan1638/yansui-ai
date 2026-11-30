@@ -953,6 +953,21 @@ private fun MarkdownText(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * 从 SkillHub 的「帮我下载并安装这个SKILL:<链接>」这类提示词里提取 zip 下载链接。
+ * 只接管同时满足「含 SKILL」+「含安装」+「链接是 /download/ 或 .zip」的消息，避免把普通「读链接」误判成安装。
+ */
+private fun detectSkillZipUrl(text: String): String? {
+    val t = text.trim()
+    if (!t.contains("SKILL", ignoreCase = true)) return null
+    if (!t.contains("安装") && !t.contains("install", ignoreCase = true)) return null
+    val url = Regex("https?://[^\\s，。,)）\\]】\"']+").find(t)?.value
+        ?.trimEnd('.', ',', '。', '，', ')', '）', ']', '】', '"', '\'')
+        ?: return null
+    val lower = url.lowercase()
+    return url.takeIf { lower.contains("/download/") || lower.endsWith(".zip") }
+}
+
 /** 附加抽屉行：图标 + 文案，占满整行可点 */
 @Composable
 private fun AttachDrawerRow(icon: ImageVector, label: String, onClick: () -> Unit) {
@@ -1195,6 +1210,7 @@ fun ChatScreen(
     var stopping by remember { mutableStateOf(false) } // 用户点了停止，等当前轮收尾
     var lastTurnPrompt by remember { mutableStateOf<String?>(null) } // 上一轮纯文本 prompt（重新生成用）
     var skillOffer by remember { mutableStateOf<String?>(null) } // 分享内容疑似 SKILL.md，待确认保存为技能
+    var skillUrlOffer by remember { mutableStateOf<String?>(null) } // SkillHub 安装提示词里的 zip 下载链接，待确认下载安装
     // 多模态：待发送的图片列表（Uri + 缩略图），随下一条消息发出，发出即清
     var pendingImages by remember { mutableStateOf<List<PendingImage>>(emptyList()) }
     var pendingFiles by remember { mutableStateOf<List<PendingFile>>(emptyList()) }
@@ -1470,6 +1486,9 @@ fun ChatScreen(
             skillOffer = text
             return
         }
+        // SkillHub「帮我下载并安装这个SKILL:<zip链接>」：提示词不是 SKILL.md 全文、而是下载链接，
+        // 以前会漏给模型自己下载解压→二进制读不了报「工具执行异常」。这里识别出 zip 链接直接由 App 接管安装。
+        detectSkillZipUrl(text)?.let { skillUrlOffer = it; return }
         val imgs = pendingImages
         val files = pendingFiles
         val links = WebReader.extractUrls(text)
@@ -2294,6 +2313,35 @@ fun ChatScreen(
                     input = body
                     skillOffer = null
                 }) { Text("仅粘贴") }
+            }
+        )
+    }
+
+    // SkillHub 安装提示词：确认后由 App 下载 zip 并解压安装（不再交给模型调工具，避免二进制读取异常）
+    if (skillUrlOffer != null) {
+        val url = skillUrlOffer!!
+        AppDialog(
+            onDismissRequest = { skillUrlOffer = null },
+            title = { Text("安装技能？") },
+            text = {
+                Text(
+                    "检测到技能安装链接：\n$url\n\n将自动下载并安装，装好后到 Skill 库打开开关即可使用（重名会覆盖）。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    skillUrlOffer = null
+                    toast("正在下载技能包…")
+                    Thread {
+                        val r = engine.installSkillFromUrl(url)
+                        main.post {
+                            toast(r.getOrNull() ?: "安装失败：${r.exceptionOrNull()?.message ?: "未知错误"}")
+                        }
+                    }.start()
+                }) { Text("下载并安装") }
+            },
+            dismissButton = {
+                TextButton(onClick = { skillUrlOffer = null }) { Text("取消") }
             }
         )
     }
