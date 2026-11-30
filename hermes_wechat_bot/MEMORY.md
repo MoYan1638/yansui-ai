@@ -429,3 +429,11 @@
 - v0.8.83 输入栏＋抽屉：📷/📄 两按钮合并为「＋」，Popup(alignment=BottomStart, offset 负值) 贴按钮上弹小抽屉（surfaceContainer 圆角卡 + focusable=true 点外部/返回关闭），AttachDrawerRow 行组件
   - 坑：IntOffset 重复导入（Edit 时已有同名导入未察觉）→ Conflicting import；PopupProperties 与 DialogProperties 是两个类，Popup 用 PopupProperties(focusable=true)
   - 代理 502 数小时后自行恢复，push 一把全补上（积压提交不必反复重试，恢复后一条命令即可）
+
+## 2026-11-30 v0.8.84 URL 正文抓取（路线图 #7）
+- 双链路：① UI 层 send() 用 WebReader.extractUrls 正则提链（最多 5 条）→ 后台 Thread 内 WebReader.fetchReadable 抓正文拼进 finalPrompt（与文件 <file> 同样的 <web> 围栏），latency 不阻塞主线程，lastTurnPrompt 在 Thread 里 main.post 回填（带链接正文才能重新生成）；② core 新增 fetch_url 工具供模型主动读链接 + 系统提示词第 6 条引导
+- WebReader.kt 放 core（桌面/移动共用轻量内核），只用 HttpURLConnection 不引 Jsoup：去 script/style/nav/footer 等噪音块 → 优先 article/main/body → 块级标签转换行 → 正则实体解码 → 压缩空白 → 上限 12000 字；编码先 Content-Type 再 <meta charset> 再 UTF-8；MAX_BYTES=3MB 防超大响应
+  - 抓取失败不阻断发送：linkBlock 里标注失败原因让模型可改用 fetch_url 重试，全部失败 toast 一句友好提示
+  - 坑：ChatScreen 原 send() 用 val fullPrompt 在主线程算好，改成后台抓链接后必须引入 var finalPrompt 并把它传给 launchTurn + 回填 lastTurnPrompt（否则重新生成丢链接正文）
+  - 坑：Git Bash 里 `gradlew ... | tail -n` 偶发 `assertion "bc_ctl.arg_max >= LINE_MAX" failed: xargs.c` 是管道 xargs 的锅不是编译失败；改成重定向 `> /tmp/build.log 2>&1` 再 `tail` 即正常
+- 本轮无真机在线，跳过真机冒烟，编译通过即发版（如实标注）
