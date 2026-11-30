@@ -1,7 +1,7 @@
 {
-  "version": "0.8.86",
-  "code": 122,
-  "notes": "UI 优化 P0：全部字符/emoji 图标换成矢量图标（发送/停止/复制/追问/分享/导出/删除等），错误色与圆角、间距统一为设计令牌，弹窗阴影收轻，视觉节奏更统一。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.86/yansui-ai-0.8.86-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.86/yansui-ai-0.8.86-release.apk"
+  "version": "0.8.87",
+  "code": 123,
+  "notes": "附件抽屉恢复独立弹窗观感：靠左的 190dp 浮起小卡片、与输入栏留出空隙，不再铺满融合进输入栏；仍保留内联布局，收键盘不跳变、不遮挡输入框。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.87/yansui-ai-0.8.87-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.87/yansui-ai-0.8.87-release.apk"
 }
