@@ -280,11 +280,13 @@ class AgentEngine(
         }
         // 移动端适配预检：与注入时同一套分析，提前告知该技能会附哪些适配条目
         onProgress("适配分析", null)
-        val adaptHit = SkillLoader.loadAll(skillsDir)
-            .firstOrNull { it.name == name }?.let { SkillAdapter.notesFor(it) != null } == true
+        val loaded = SkillLoader.loadAll(skillsDir).firstOrNull { it.name == name }
+        val adaptHit = loaded?.let { SkillAdapter.notesFor(it) != null } == true
+        val compat = loaded?.let { SkillAdapter.compatSummary(it) }
         refreshSkills()
         "技能「$name」已安装${if (extra > 0) "（含 $extra 个附加文件）" else ""}" +
-            (if (adaptHit) "，已自动适配移动端" else "") + "，到 Skill 库打开开关即可使用"
+            (if (adaptHit) "，已自动适配移动端" else "") + "，到 Skill 库打开开关即可使用" +
+            (compat?.let { "\n\n$it" } ?: "")
     }
 
     /** 单轮任务，阻塞执行（调用方放 IO 线程）；事件经回调吐给 UI。带图时走多模态，支持一次多张 */
