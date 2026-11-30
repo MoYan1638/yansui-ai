@@ -460,3 +460,10 @@
 - 坑 2：release isMinifyEnabled=false，material-icons-extended 全量打包 APK 8.5→13MB（+4.5MB）；不开 R8（混淆需完整回归，0.x 少 bug 优先），体积如实告知
 - 坑 3：git push 成功但 "unable to write credential store: Permission denied" 只是凭证存储写入警告，不影响推送（多次出现，勿误判失败）
 - 本轮无真机在线跳过冒烟（如实标注）；git tag v0.8.85 指向错 commit（发 release 时 502 代码未推上去，gh 在旧 HEAD 打 tag）→ 待修（用户未确认）
+
+## 2026-11-30 v0.8.87 附件抽屉观感回退
+- 用户反馈 v0.8.85 把抽屉改内联后"融合进输入栏"，要的是独立弹窗抽屉观感
+- 根因：v0.8.85 为修键盘收起跳变（独立 Popup 与 IME insets 两套动画不同步）把 Popup 改成 fillMaxWidth 内联浮层 → 视觉上成输入栏长高的一块
+- 解法：**保留内联布局**（不跳变、不遮挡输入）但视觉独立化——去掉 fillMaxWidth，改 `.width(190.dp)` 靠左 + `padding(start12/end12/top6/bottom12)` 与输入栏留空隙，圆角 UiRadius.Large + 浮起；材质仍 drawBackdrop 玻璃与输入栏一致
+- 教训：这种"＋小抽屉"要同时满足 ①独立弹窗观感 ②不遮挡输入 ③收键盘不跳变——独立 Popup 满足①但坏③，内联满足②③但坏①；折中=内联布局 + 独立卡片视觉
+- 本轮无真机在线跳过冒烟（如实标注）；git push 遇代理 502（CONNECT tunnel / schannel），本地已提交 dfa3cc6、远程 main 落后，等代理恢复补推不反复重试；release 已发 v0.8.87
