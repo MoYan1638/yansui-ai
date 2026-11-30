@@ -2021,6 +2021,52 @@ fun ChatScreen(
                     }
                 }
             }
+            // 附件「＋」抽屉：必须放在输入胶囊玻璃**之外**，作为独立浮起的小卡片。
+            // 之前放在玻璃胶囊内部，抽屉一开 Capsule 被撑高成一大团玻璃、把输入栏整个吞掉（真机复现）。
+            AnimatedVisibility(
+                visible = attachOpen,
+                enter = fadeIn(tween(150)) + expandVertically(tween(180, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .padding(start = 12.dp, top = 2.dp, bottom = 10.dp)
+                            .width(190.dp)
+                            .then(
+                                if (realGlass) {
+                                    Modifier.drawBackdrop(
+                                        backdrop = backdrop,
+                                        shape = { RoundedCornerShape(UiRadius.Large) },
+                                        effects = {
+                                            vibrancy()
+                                            blur(14.dp.toPx())
+                                            lens(18.dp.toPx(), 18.dp.toPx())
+                                        },
+                                        onDrawSurface = {
+                                            drawRect(
+                                                if (darkTheme) Color(0xFF121418).copy(alpha = 0.30f)
+                                                else Color.White.copy(alpha = 0.40f)
+                                            )
+                                        }
+                                    )
+                                } else {
+                                    Modifier.glass(shape = RoundedCornerShape(UiRadius.Large), elevation = 14.dp)
+                                }
+                            )
+                    ) {
+                        AttachDrawerRow(Icons.Default.Photo, "发送图片") {
+                            attachOpen = false
+                            imagePicker.launch("image/*")
+                        }
+                        AttachDrawerRow(Icons.Default.Description, "发送文件") {
+                            attachOpen = false
+                            filePicker.launch("*/*")
+                        }
+                    }
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2148,47 +2194,6 @@ fun ChatScreen(
                                     androidx.core.view.WindowCompat.getInsetsController(it.window, it.window.decorView)
                                         .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
                                 }
-                            }
-                        }
-                    }
-                    AnimatedVisibility(
-                        visible = attachOpen,
-                        enter = fadeIn(tween(150)) + expandVertically(tween(180, easing = FastOutSlowInEasing)),
-                        exit = fadeOut(tween(120)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)
-                                .width(190.dp)
-                                .then(
-                                    if (realGlass) {
-                                        Modifier.drawBackdrop(
-                                            backdrop = backdrop,
-                                            shape = { RoundedCornerShape(UiRadius.Large) },
-                                            effects = {
-                                                vibrancy()
-                                                blur(14.dp.toPx())
-                                                lens(18.dp.toPx(), 18.dp.toPx())
-                                            },
-                                            onDrawSurface = {
-                                                drawRect(
-                                                    if (darkTheme) Color(0xFF121418).copy(alpha = 0.30f)
-                                                    else Color.White.copy(alpha = 0.40f)
-                                                )
-                                            }
-                                        )
-                                    } else {
-                                        Modifier.glass(shape = RoundedCornerShape(UiRadius.Large), elevation = 14.dp)
-                                    }
-                                )
-                        ) {
-                            AttachDrawerRow(Icons.Default.Photo, "发送图片") {
-                                attachOpen = false
-                                imagePicker.launch("image/*")
-                            }
-                            AttachDrawerRow(Icons.Default.Description, "发送文件") {
-                                attachOpen = false
-                                filePicker.launch("*/*")
                             }
                         }
                     }
