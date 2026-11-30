@@ -553,3 +553,11 @@
 - 方案：**注入前适配，不改原文件**。core 新增 SkillAdapter：对技能正文做正则静态分析，命中特征才给对应条目（node/python/npm/git clone/桌面路径/浏览器），AgentLoop 的 skillSection 在第三方技能（非 builtinSkillNames）注入时附「移动端适配」+ 末尾一段全局能力说明（run_command=Shizuku shell 工作目录 /sdcard、fetch_url、沙箱文件工具）。桌面端 AgentLoop 默认 mobileAdapt=false 不受影响
 - 设计取舍：不做"自动改写正文"（把 bash 指令硬改成 run_command 之类的改写风险高、易破坏原意），只做**环境认知注入**——告诉模型设备真实能力，让它自己选等效方法；特征命中才加注释，避免每技能都背一大段
 - 后续可做：read_file 按需读取的技能正文不走适配（模型读原文）——若发现实际任务踩坑，可考虑在 read_file 返回时对第三方技能包一层适配头
+
+## 2026-11-30 v0.8.99 技能安装可视化进度
+- 用户要"适配加载进度条"：适配本身是注入瞬间完成、无耗时，把可视化做在**安装过程**（URL 下载/zip 解压）才合理——耗时反馈要挂在真正耗时的环节
+- 实现：installSkillFromUrl/installSkillZipBytes 加 onProgress(stage, fraction?) 回调；下载段 16KB 分块读 + contentLengthLong 算真实百分比；阶段：连接服务器→下载技能包(0..1)→校验格式→解压写入→适配分析
+- UI 两处：ChatScreen skillUrlOffer 弹窗原地变进度（installing 时隐藏按钮、back 键禁关、装完自动关）；Screens.kt zip 导入入口下方内联进度卡（本地阶段无分数用不确定动画）
+- 适配预检顺手做进安装结果：解压完用 SkillLoader+SkillAdapter.notesFor 预检，成功文案注明"已自动适配移动端"
+- 坑：ChatScreen 只 import 了 CircularProgressIndicator，LinearProgressIndicator 也要单独 import；M3 新 API 是 `LinearProgressIndicator(progress = { frac })` lambda 形式
+- zip 导入的 IO 从 main 挪到 Dispatchers.IO（读文件+解压不该阻塞重组）
