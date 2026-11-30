@@ -530,3 +530,9 @@
 - 技能安装逻辑抽成 installSkillZipBytes(bytes, fallback)（URL 下载版只做 HTTP + 魔数校验再委托），Skill 库加「从 zip 导入」入口（GetContent + coroutineScope），同一套 zip slip 防护
 - 图标坑：material-icons-extended 仍需逐个 import（androidx.compose.material.icons.filled.X），只引包不 import 会 Unresolved reference；FolderZip 不存在用 Archive 代替
 - git push 仍被 502/分叉挡，本地又攒提交；release 与 update.json 照旧走 API 通道
+
+## 2026-11-30 v0.8.95 抽屉遮罩吃掉聊天滚动
+- 用户反馈：抽屉打开后聊天记录滑不动。根因：v0.8.90 的「点外部关闭」用 matchParentSize 透明 clickable 遮罩盖住整个消息 Box——遮罩成为 hit test 顶层目标，LazyColumn 收不到任何指针事件，滚动直接死
+- 正解：去掉遮罩，把单击监听挂到 LazyColumn 自己的 modifier 链上：`.pointerInput(attachOpen) { if (attachOpen) detectTapGestures { attachOpen = false } }`。detectTapGestures 只拦 tap 不拦拖动，滚动照常
+- 通用教训：**Compose 里给"点外部关闭"盖全屏遮罩时，遮罩会同时吃掉滚动/拖动手势**；要保留滚动的场景必须把 tap 监听挂到可滚动容器本身（或用 awaitPointerEventScope 判断位移量），别用 clickable 遮罩
+- 小坑：升版本号 sed 后忘了重新构建就 cp 旧 APK 安装，真机 versionName 停在旧值；装包前先确认 `dumpsys package` 的 versionCode/Name 与构建产物一致
