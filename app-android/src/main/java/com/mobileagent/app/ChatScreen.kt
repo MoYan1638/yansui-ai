@@ -1353,8 +1353,18 @@ fun ChatScreen(
             }
             pendingConfirm = cmd to respond
         }
+        // 确认超时（120 秒未响应）：撤掉还挂着的弹窗，卡片标成失败，别让用户事后点「同意」落空
+        engine.onConfirmExpired = { _ ->
+            pendingConfirm = null
+            val idx = items.indexOfLast { it is ChatItem.Tool && it.pending }
+            if (idx >= 0) {
+                val t = items[idx] as ChatItem.Tool
+                items[idx] = t.copy(pending = false, ok = false, result = "确认超时（120 秒未响应），已按拒绝处理")
+            }
+        }
         onDispose {
             engine.onConfirmRequest = null
+            engine.onConfirmExpired = null
             engine.onChatsCleared = null
         }
     }

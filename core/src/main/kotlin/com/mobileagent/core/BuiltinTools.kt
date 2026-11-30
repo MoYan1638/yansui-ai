@@ -156,7 +156,7 @@ class BuiltinTools(
             override val parameters = """{"type":"object","properties":{"command":{"type":"string","description":"要执行的命令"}},"required":["command"]}"""
             override fun execute(args: JsonObject): String {
                 val cmd = args["command"]!!.jsonPrimitive.content
-                if (!confirm(cmd)) throw ToolException("用户拒绝了该命令")
+                if (!confirm(cmd)) throw ToolException("用户拒绝了该命令（或 120 秒未确认超时）；若用户仍需要，请重新发起并等待确认")
                 val runner = commandRunner
                     ?: throw ToolException("当前设备未接入命令行通道（未安装/未授权 Shizuku）。请改用文件/HTTP 工具完成任务，或向用户说明")
                 return runner(cmd)

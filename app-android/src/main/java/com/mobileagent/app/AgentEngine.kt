@@ -69,16 +69,25 @@ class AgentEngine(
     /** 运行确认桥（M4）：UI 层注册，工具链收到敏感操作时阻塞等待用户决定，超时/未接默拒 */
     var onConfirmRequest: ((command: String, respond: (Boolean) -> Unit) -> Unit)? = null
 
+    /** 确认超时回调：UI 层把还挂着的确认弹窗撤掉，避免用户事后点「同意」落空（落空观感=先失败后同意仍失败） */
+    var onConfirmExpired: ((command: String) -> Unit)? = null
+
     private fun askConfirm(cmd: String): Boolean {
         val handler = onConfirmRequest ?: return false
         val latch = java.util.concurrent.CountDownLatch(1)
         var granted = false
-        mainHandler.post { handler(cmd) { granted = it; latch.countDown() } }
-        return try {
-            latch.await(120, java.util.concurrent.TimeUnit.SECONDS) && granted
+        var responded = false
+        mainHandler.post { handler(cmd) { granted = it; responded = true; latch.countDown() } }
+        val inTime = try {
+            latch.await(120, java.util.concurrent.TimeUnit.SECONDS)
         } catch (e: InterruptedException) {
             false
         }
+        if (!responded) {
+            // 超时未响应：先把 UI 上挂着的弹窗撤掉，再按拒绝处理（不然用户隔了几分钟点「同意」，工具早就失败了）
+            mainHandler.post { runCatching { onConfirmExpired?.invoke(cmd) } }
+        }
+        return inTime && granted
     }
 
     var skills: List<Skill> = emptyList()

@@ -1,7 +1,7 @@
 {
-  "version": "0.8.92",
-  "code": 128,
-  "notes": "按你的偏好调整：键盘开着点「＋」不再自动收起输入法，抽屉直接浮在输入栏上方，选完图片/文件继续打字不用重新弹键盘。含 0.8.91 全部修复（抽屉与输入栏玻璃解耦、收键盘不跳变、点外部关抽屉）。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.92/yansui-ai-0.8.92-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.92/yansui-ai-0.8.92-release.apk"
+  "version": "0.8.93",
+  "code": 129,
+  "notes": "修敏感操作确认的一个坑：授权弹窗超过 120 秒没点，后台其实已按「拒绝」处理、工具卡片先显示失败，但弹窗还挂在屏幕上——这时候再点「同意」就落空，看起来像「同意了还是失败」。现在超时会自动撤掉弹窗并把卡片标为「确认超时」，文案也说明清楚。含 0.8.92 全部修复。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.93/yansui-ai-0.8.93-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.93/yansui-ai-0.8.93-release.apk"
 }
