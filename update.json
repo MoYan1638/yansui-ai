@@ -1,7 +1,7 @@
 {
-  "version": "0.8.105",
-  "versionCode": 141,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.105/yansui-ai-0.8.105-release.apk",
-  "notes": "Skill 库：内置技能（love-companion 等）置顶显示；标签说明见版本介绍。",
+  "version": "0.8.106",
+  "versionCode": 142,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.106/yansui-ai-0.8.106-release.apk",
+  "notes": "Skill 库卡片简化：分类标签只保留 love-companion，其余技能不再显示分类标签。",
   "date": "2026-12-01"
 }
