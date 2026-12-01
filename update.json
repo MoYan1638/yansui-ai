@@ -1,7 +1,7 @@
 {
-  "version": "0.8.102",
-  "code": 138,
-  "notes": "技能环境再扩一档：① Python 预装库新增 Pillow（图像处理，图片类技能主流依赖）；② 内置 jq、curl 静态二进制——AI 执行命令时可直接调用（curl 内置 DoH 兜底，解决 Android shell 解析不了域名的系统级限制）；③ Skill 库新增「本机运行环境」声明卡：装技能前点开就能看到手机上哪些能力真的可用、哪些装了也跑不了。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.102/yansui-ai-0.8.102-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.102/yansui-ai-0.8.102-release.apk"
+  "version": "0.8.103",
+  "code": 139,
+  "notes": "工具卡片不再刷屏：连续 3 个以上已结束的工具调用自动收纳成一张「工具执行 ×N」折叠组卡（显示几项失败），点开逐条查看详情；执行中/待确认的卡片保持独立展示不受影响。工具跑完后屏幕自动收纳，不再满屏都是。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.103/yansui-ai-0.8.103-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.103/yansui-ai-0.8.103-release.apk"
 }

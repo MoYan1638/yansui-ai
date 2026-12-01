@@ -1025,6 +1025,101 @@ private fun SessionDivider(label: String) {
 
 // ---------- 工具执行卡片（原型三态：执行中 spinner / 完成 dot / 失败红点；点头部折叠） ----------
 
+/** 聊天页渲染行：普通条目 / 连续工具折叠组 */
+private sealed interface DisplayRow {
+    data class One(val idx: Int, val item: ChatItem) : DisplayRow
+    data class Group(val entries: List<Pair<Int, ChatItem.Tool>>) : DisplayRow
+}
+
+/** 连续 ≥3 个已结束的工具卡片收纳成一张组卡；执行中/待确认的保持独立展示不打折 */
+private fun buildDisplayRows(items: List<ChatItem>): List<DisplayRow> {
+    val out = mutableListOf<DisplayRow>()
+    var buf = mutableListOf<Pair<Int, ChatItem.Tool>>()
+    fun flush() {
+        if (buf.isEmpty()) return
+        if (buf.size >= 3) out.add(DisplayRow.Group(buf.toList()))
+        else buf.forEach { out.add(DisplayRow.One(it.first, it.second)) }
+        buf.clear()
+    }
+    items.forEachIndexed { i, it ->
+        if (it is ChatItem.Tool) {
+            if (it.running || it.pending) {
+                flush()
+                out.add(DisplayRow.One(i, it))
+            } else buf.add(i to it)
+        } else {
+            flush()
+            out.add(DisplayRow.One(i, it))
+        }
+    }
+    flush()
+    return out
+}
+
+/**
+ * 折叠组卡：「工具执行 ×N · 全部完成/X 失败」，点开逐条展开原卡片（内层卡片默认仍折叠）。
+ * 轮次结束全部落定后自动收纳，屏幕不再被满屏工具卡刷爆。
+ */
+@Composable
+private fun ToolGroupCard(entries: List<Pair<Int, ChatItem.Tool>>) {
+    var open by remember { mutableStateOf(false) }
+    val failCount = entries.count { !it.second.ok }
+    Surface(
+        shape = RoundedCornerShape(UiRadius.Medium),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+        modifier = Modifier.fillMaxWidth(0.92f)
+    ) {
+        Column(modifier = Modifier.animateContentSize(tween(220, easing = FastOutSlowInEasing))) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { open = !open }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .background(
+                            if (failCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            CircleShape
+                        )
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    "工具执行 ×${entries.size}",
+                    style = MonoStyle,
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (failCount > 0) "$failCount 项失败" else "全部完成",
+                    style = MonoStyle,
+                    fontSize = 12.sp,
+                    color = if (failCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    if (open) "▾" else "▸",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp)
+                )
+            }
+            if (open) {
+                Column(
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    entries.forEach { (_, t) -> ToolCard(t) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ToolCard(item: ChatItem.Tool) {
     var open by remember { mutableStateOf(item.pending) } // 默认折叠，点头部展开看 result
@@ -1734,7 +1829,13 @@ fun ChatScreen(
                     }
                 }
             }
-            itemsIndexed(items) { idx, m ->
+            itemsIndexed(buildDisplayRows(items)) { _, row ->
+                if (row is DisplayRow.Group) {
+                    Enter(false) { ToolGroupCard(row.entries) }
+                } else {
+                    val one = row as DisplayRow.One
+                    val idx = one.idx
+                    val m = one.item
                 // 长按菜单内容：图标快捷行（复制/追问）+ 竖排列表（新话题继续/分享/删除）
                 val menuBody: @Composable () -> Unit = {
                     val content = when (m) {
@@ -1839,6 +1940,7 @@ fun ChatScreen(
                         }
                     }
                 }
+            }
             }
             if (running) {
                 item {

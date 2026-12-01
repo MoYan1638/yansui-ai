@@ -576,3 +576,10 @@
 - Kotlin `Thread.join(ms)` 返回 Unit，不能 `val ok = thread.join(ms); !ok`——编译错 "Unresolved reference 'not'"；用 `thread.join(ms); val ok = !thread.isAlive`。
 - Chaquopy 进程内解释器无法强杀：超时只能守护线程+有限等待的"软超时"，超时后线程自然跑完但结果丢弃；每次调用前后用 sys.argv/sys.path/cwd 快照恢复现场，保证互不污染。
 - Python 工具设计要点：runpy.run_path(script, run_name="__main__") 执行技能脚本、catch SystemExit 取退出码、redirect_stdout/StringIO 捕获输出回传模型；技能目录在 App 私有 filesDir 下，App uid 进程内执行反而比 Shizuku shell（无权访问私有目录）权限更好。
+
+## 2026-12-01 v0.8.102 内置 jq/curl + Pillow
+- **Android shell 无 DNS 解析**：系统没有 /etc/resolv.conf，musl 静态 curl 报 exit 6（couldn't resolve host）。c-ares 编进去了但 --dns-servers 选项没开；`--doh-url https://223.5.5.5/dns-query` 可用（直连 IP 的 DoH）。解决：ShizukuGate 引导脚本里定义 shell 函数 `curl() { command curl --doh-url ... "$@"; }` 遮蔽 PATH 查找，对所有 curl 调用透明生效。
+- **往 Android App 里藏可执行文件**：jniLibs 放 lib*.so 伪装的静态 ELF（curl 9.8MB/gojq 5.4MB），必须配 `packaging { jniLibs { useLegacyPackaging = true } }`——默认 extractNativeLibs=false 时 nativeLibraryDir 里只是指向 APK 内部的软链接，shell 用户 cp/执行不了。真解压后是 rwxr-xr-x 真文件，shell 可读可执行（App 数据目录反而对 shell 关闭）。首条命令时由 shell 自身 cp 成短名+chmod 到 /data/local/tmp（shell 可写、可执行、重启不丢），用 .ver 标记文件做幂等。
+- 静态 Linux aarch64 二进制在 Android 直接可跑：musl 静态（stunnel/static-curl）和 Go 静态（gojq 官方 linux_arm64）都验证通过；glibc 动态的不行。
+- jq 官方仓库没有 arm64 发布，用 itchyny/gojq（jq 兼容的 Go 实现）顶替，单文件静态 5.4MB。
+- Go Bash 的 tar 缺 xz 解码器，.tar.xz 用 Python lzma+tarfile 解。
