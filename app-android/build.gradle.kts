@@ -12,8 +12,8 @@ android {
         applicationId = "com.yansui.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 185
-        versionName = "0.9.26"
+        versionCode = 186
+        versionName = "0.9.27"
     }
 
     defaultConfig {
@@ -43,7 +43,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 压缩：未压缩时 dex 32MB/APK 33MB；保守 keep 规则下压缩到 ~15MB 级
+            // 规则见 proguard-rules.pro（core 序列化/反射、Chaquopy 自带 consumer 规则兜底）
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }

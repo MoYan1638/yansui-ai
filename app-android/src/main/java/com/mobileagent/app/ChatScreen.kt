@@ -1787,7 +1787,10 @@ fun ChatScreen(
             }
         }
 
-        // 消息区：消息从底部玻璃条下方滚过，被渐隐遮罩收口，才有"透过玻璃"的观感
+        // 消息区：消息从底部玻璃条下方滚过，被渐隐遮罩收口，才有“透过玻璃”的观感
+        // 注意：不能用 remember(items) 缓存 buildDisplayRows 结果——items 是 mutableStateListOf，
+        // 引用永不变，缓存永不失效，列表会定格在首次组合的空结果（曾导致聊天记录整个不显示）。
+        // 只能每次重组直接重算；若以后需要优化，用 items.toList() 作 key（按内容相等比较）
         Box(
             modifier = Modifier
                 .weight(1f)
