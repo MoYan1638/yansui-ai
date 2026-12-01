@@ -1,6 +1,9 @@
 package com.mobileagent.app
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.mobileagent.core.AgentLoop
 import com.mobileagent.core.BuiltinTools
 import com.mobileagent.core.ModelClient
@@ -91,7 +94,8 @@ class AgentEngine(
         return inTime && granted
     }
 
-    var skills: List<Skill> = emptyList()
+    /** 技能列表（Compose State）：UI 直接订阅，refreshSkills/安装/删除后实时刷新，不再依赖页面重建 */
+    var skills: List<Skill> by mutableStateOf(emptyList())
         private set
 
     /** APK 内置技能（assets/skills 下的目录），技能页用它标记「内置」 */

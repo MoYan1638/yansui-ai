@@ -353,6 +353,12 @@ fun AppScaffold(engine: AgentEngine) {
     // 所以拖导航时整页跟手，反过来滑页面时导航透镜也会跟着走
     val pagerState = rememberPagerState(pageCount = { 3 })
 
+    // 技能页成为当前页时重扫技能目录：聊天里装技能/SkillHub zip 安装/love-companion 热更新后，
+    // 切过来立即反映，不再需要重装或杀进程
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage == 1) engine.refreshSkills()
+    }
+
     // 通知深链（V3）：点任务/回顾通知直接落到对应设置区块，点回复通知回会话页；消费后置空
     LaunchedEffect(DeepLink.pendingFocusSection) {
         DeepLink.pendingFocusSection?.let { target ->
@@ -1235,7 +1241,22 @@ private fun EnvItemRow(icon: ImageVector, tint: Color, text: String) {
 
 @Composable
 fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
-    var skills by remember { mutableStateOf(engine.skills) }
+    // 直接订阅 engine.skills（Compose State）：安装/删除/热更新/重扫目录后实时刷新，不再是一次性快照
+    val skills = engine.skills
+    // 从后台/其他页面返回时重扫目录：技能文件可能被热更新或外部改动
+    var skillsResumeTick by remember { mutableIntStateOf(0) }
+    val lifeCtx = androidx.compose.ui.platform.LocalContext.current
+    DisposableEffect(Unit) {
+        val owner = lifeCtx as? androidx.lifecycle.LifecycleOwner
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) skillsResumeTick++
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
+    LaunchedEffect(skillsResumeTick) {
+        if (skillsResumeTick > 0) engine.refreshSkills()
+    }
     var query by remember { mutableStateOf("") }
     var confirmSkill by remember { mutableStateOf<Skill?>(null) }
     var showTutor by remember { mutableStateOf(false) } // SkillHub 安装教程弹窗
@@ -1466,7 +1487,6 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }.getOrElse { e -> e.message ?: "安装失败" }
                 }.getOrElse { e -> "读取文件失败：${e.message}" }
                 installStage = null
-                skills = engine.skills
             }
         }
         Row(
@@ -1683,7 +1703,6 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 TextButton(onClick = {
                     engine.enableGatedSkill(skill.name) // 写 gate 确认字段
                     engine.setSkillEnabled(skill.name, true) // 开关联动打开
-                    skills = engine.skills
                     version++
                     confirmSkill = null
                 }) { Text("我已满 18 周岁，启用") }
@@ -1705,7 +1724,6 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             confirmButton = {
                 TextButton(onClick = {
                     engine.deleteSkill(skill.name)
-                    skills = engine.skills
                     version++
                     deleteSkillTarget = null
                 }) { Text("删除", color = MaterialTheme.colorScheme.error) }

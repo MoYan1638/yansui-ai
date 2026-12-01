@@ -614,3 +614,8 @@
 - **Windows Python 不认 Git Bash 的 `/e/...` 路径**：python -c 里要用 `r'E:/...'` 原生路径；bash 工具（cp/base64/git）继续用 `/e/...`，两者混用在同一条命令里是常态。
 - **浮层描边尺度**：0.5dp + outline 35% alpha 在真机上几乎不可见（用户："淡得没有边缘了"）。信息浮层描边用 1dp 实色 outlineVariant 才有清晰边界；0.5dp 半透明只适合同色系卡片之间的弱分隔。
 - **浮层描边定稿参数**（三轮迭代：0.5dp/35% 看不见 → 1dp 实色太重）：1dp + outlineVariant 55% alpha 刚好——边界可辨又不生硬。这类"视觉强度"参数用户会给两极反馈，先各发一个极端再收敛到中间值比一开始猜更快。
+
+## v0.9.1 (2026-12-01)
+- **对话轮保活模式定型**：UI 线程 Thread{engine.send} 裸跑会被 Android 12+ cached freezer 冻结（1-3 分钟后）。定型方案 = 发送时 ChatTurnService.begin(appCtx) 挂前台服务（dataSync type + IMPORTANCE_LOW 常驻通知），收尾 finally 里 end(appCtx)（stopService 不受后台启动限制，startService 带 action 才受限）。主动任务（AgentTaskService）同思路，任务自己管理生命周期。
+- **后台完成通知 = AppState.resumed + ProactiveNotifier**：MainActivity onResume/onPause 维护 AppState.resued（mutableStateOf object），onDone 回调里 !resumed 才推通知。通知深链双通道：EXTRA_FOCUS_SECTION（设置页区块）/ EXTRA_FOCUS_CHAT（会话页），MainActivity singleTop 让前台点击走 onNewIntent 而非叠新实例。
+- **Kotlin runCatching.getOrDefault(0L) 编译错**：签名是 (Throwable)->T，常量要写 getOrElse { 0L }。
