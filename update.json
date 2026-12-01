@@ -1,7 +1,7 @@
 {
-  "version": "0.8.109",
-  "versionCode": 145,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.109/yansui-ai-0.8.109-release.apk",
-  "notes": "工具授权标签改为动态生成：扫描技能正文实际引用的工具，只显示该技能真正会用到的能力；没用到任何工具的显示「纯对话」。命令行标签跟随 Shizuku 解锁状态。",
+  "version": "0.8.110",
+  "versionCode": 146,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.110/yansui-ai-0.8.110-release.apk",
+  "notes": "工具授权标签匹配收紧：只认明确的工具调用特征（read_file/fetch_url/run_python/run_command 等），普通词不再误判；没用工具的技能只显示「纯对话」。",
   "date": "2026-12-01"
 }
