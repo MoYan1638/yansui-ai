@@ -2110,23 +2110,34 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            // 图标显式着色：OutlinedButton 默认内容色偏淡，视觉上像空白方块
                             OutlinedButton(
                                 onClick = { maxRounds = (maxRounds - 5).coerceIn(16, 60); savedTip = false },
                                 enabled = maxRounds > 16,
                                 shape = RoundedCornerShape(UiRadius.Small),
-                                modifier = Modifier.size(40.dp)
-                            ) { Icon(Icons.Default.Remove, contentDescription = "减少轮数", modifier = Modifier.size(20.dp)) }
-                            Spacer(Modifier.width(12.dp))
-                            Text("$maxRounds 轮", style = MonoStyle, fontSize = 14.sp,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = "减少轮数",
+                                    modifier = Modifier.size(22.dp),
+                                    tint = if (maxRounds > 16) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Text("$maxRounds 轮", style = MonoStyle, fontSize = 16.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.widthIn(min = 64.dp))
-                            Spacer(Modifier.width(12.dp))
+                                modifier = Modifier.widthIn(min = 72.dp))
+                            Spacer(Modifier.width(14.dp))
                             OutlinedButton(
                                 onClick = { maxRounds = (maxRounds + 5).coerceIn(16, 60); savedTip = false },
                                 enabled = maxRounds < 60,
                                 shape = RoundedCornerShape(UiRadius.Small),
-                                modifier = Modifier.size(40.dp)
-                            ) { Icon(Icons.Default.Add, contentDescription = "增加轮数", modifier = Modifier.size(20.dp)) }
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "增加轮数",
+                                    modifier = Modifier.size(22.dp),
+                                    tint = if (maxRounds < 60) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                            }
                         }
                         Text("工具循环最多跑这么多轮，复杂任务可调高；轮数越多耗时与 token 消耗越大",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2139,38 +2150,40 @@ fun SettingsScreen(
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        onClick = {
-                            val key = apiKey.trim()
-                            when {
-                                baseUrl.isBlank() || model.isBlank() -> error = "接口地址和模型名都要填"
-                                else -> {
-                                    // Key 按当前厂商存一份再落配置，切供应商回来时自动带出
-                                    engine.setProviderKey(providerKeyOf(baseUrl), key)
-                                    engine.saveConfig(baseUrl, key, model, maxRounds)
-                                    // 非内置地址登记为自定义供应商：保存后成为可选片，切走再回来仍能回显/切换
-                                    if (baseUrl.trimEnd('/') !in builtinUrls) {
-                                        engine.upsertCustomProvider(baseUrl, model)
-                                        customTick++
-                                    }
-                                    savedTip = true; error = null
+                // 保存整行放大，好按；保存状态提示放在按钮下方，不打挤
+                Button(
+                    onClick = {
+                        val key = apiKey.trim()
+                        when {
+                            baseUrl.isBlank() || model.isBlank() -> error = "接口地址和模型名都要填"
+                            else -> {
+                                // Key 按当前厂商存一份再落配置，切供应商回来时自动带出
+                                engine.setProviderKey(providerKeyOf(baseUrl), key)
+                                engine.saveConfig(baseUrl, key, model, maxRounds)
+                                // 非内置地址登记为自定义供应商：保存后成为可选片，切走再回来仍能回显/切换
+                                if (baseUrl.trimEnd('/') !in builtinUrls) {
+                                    engine.upsertCustomProvider(baseUrl, model)
+                                    customTick++
                                 }
+                                savedTip = true; error = null
                             }
-                        },
-                        shape = RoundedCornerShape(UiRadius.Small)
-                    ) { Text("保存") }
-                    Spacer(Modifier.width(12.dp))
-                    if (savedTip) {
-                        // 有 Key = 已保存 · 模型名；空 Key = 保存后清掉了该接口的 Key
-                        Text(
-                            if (engine.config?.apiKey.isNullOrBlank()) "● 已清除该Key"
-                            else "● 已保存 · ${engine.config?.model}",
-                            style = MonoStyle, fontSize = 12.sp,
-                            color = if (engine.config?.apiKey.isNullOrBlank()) MaterialTheme.colorScheme.secondary
-                            else MaterialTheme.colorScheme.primary
-                        )
-                    }
+                        }
+                    },
+                    shape = RoundedCornerShape(UiRadius.Small),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text("保存", fontSize = 15.sp) }
+                if (savedTip) {
+                    Spacer(Modifier.height(6.dp))
+                    // 有 Key = 已保存 · 模型名；空 Key = 保存后清掉了该接口的 Key
+                    Text(
+                        if (engine.config?.apiKey.isNullOrBlank()) "● 已清除该Key"
+                        else "● 已保存 · ${engine.config?.model}",
+                        style = MonoStyle, fontSize = 12.sp,
+                        color = if (engine.config?.apiKey.isNullOrBlank()) MaterialTheme.colorScheme.secondary
+                        else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
                 }
 
                 Spacer(Modifier.height(6.dp))
