@@ -1319,10 +1319,11 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                         scaleY = t
                                         transformOrigin = TransformOrigin(1f, 0f)
                                     }
-                                    // 实色卡片：玻璃透底会让小字发虚看不清，这里要不透明底
+                                    // 实色卡片：与其他卡片同款 surface 白底 + outline 描边，观感统一
                                     .shadow(12.dp, RoundedCornerShape(22.dp))
                                     .clip(RoundedCornerShape(22.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
                             ) {
                                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {

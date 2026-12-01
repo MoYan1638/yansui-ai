@@ -605,3 +605,6 @@
 - **检查更新永远报「更新源不可达」的真凶是键名错位**：update.json 写的是 `url`，AppUpdater.fetch() 读的是 `apk`/`apk_mirror`——下载成功也解析成空 → urls.isEmpty() → return null。自查更新功能从上线起就没通过。教训：自研 JSON 协议的写入端和解析端要一次对齐，出问题时先 diff 两侧字段名，别急着怀疑网络。
 - **更新源扩为四通道**：raw.githubusercontent（国内常不可达）+ gh-proxy.com + fastly.jsdelivr.net + gcore.jsdelivr.net（jsDelivr 走 `gh/owner/repo@branch/path`，CDN 缓存对 main 分支约 12h）。单源超时缩短到 10s/10s，四源 worst case ~80s。
 - **`./gradlew ... | tail -20` 的 exit code 是 tail 的 0，构建失败/根本没跑也会"成功"**：叠加 cwd 漂移后，`./gradlew: No such file` 都被吞掉，后台任务报 exit 0。0.8.113 首次"构建"其实什么都没产出，GitHub release 传的是旧 0.8.112 包。防范：①用 `gradlew -p <项目绝对路径>` 不依赖 cwd；②构建后必须核验 `outputs/apk/release/output-metadata.json` 的 versionCode/versionName 再发版，别信管道 exit code。
+
+## v0.8.117 (2026-12-01)
+- **玻璃材质不适合信息密集浮层**：liquid glass 透底好看，但浮层底下滚着技能卡片时，bodySmall 级别的正文字发虚难读。原则：单行/短标签可用玻璃；多行正文、列表类浮层用不透明 surfaceContainerHigh + shadow，动效保留。ImageVector 的包名是 `androidx.compose.ui.graphics.vector.ImageVector`（不是 ui.graphics 直下）。
