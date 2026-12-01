@@ -1,7 +1,7 @@
 {
-  "version": "0.8.113",
-  "versionCode": 149,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.113/yansui-ai-0.8.113-release.apk",
-  "notes": "修复应用内检查更新永远提示「更新源不可达」的解析 bug（update.json 键名 url 与代码读取的 apk 对不上）；更新源扩为 GitHub raw / gh-proxy / jsDelivr 双 CDN 四通道，任一可达即可检查与热更新。",
+  "version": "0.8.114",
+  "versionCode": 150,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.114/yansui-ai-0.8.114-release.apk",
+  "notes": "Skill 库「本机运行环境」入口移至标题行右上角紧凑 chip，点开在下方展开详情，页面顶部更清爽。",
   "date": "2026-12-01"
 }
