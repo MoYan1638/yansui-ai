@@ -1,7 +1,7 @@
 {
-  "version": "0.8.104",
-  "code": 140,
-  "notes": "布局微调：「更新与自动化」页主动任务上移、应用更新沉底；开关和按钮统一顶到卡片右侧（每周回顾开关、任务通知按钮、检查更新按钮），不再跟在文字后面；Skill 库卡片开关同样右对齐。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.104/yansui-ai-0.8.104-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.104/yansui-ai-0.8.104-release.apk"
+  "version": "0.8.105",
+  "versionCode": 141,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.105/yansui-ai-0.8.105-release.apk",
+  "notes": "Skill 库：内置技能（love-companion 等）置顶显示；标签说明见版本介绍。",
+  "date": "2026-12-01"
 }
