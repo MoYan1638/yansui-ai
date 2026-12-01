@@ -1115,6 +1115,24 @@ private fun PermRow(name: String, desc: String) {
 
 private val GateMark = "【合规闸门】"
 
+/**
+ * 按技能正文特征计算授权标签：正文里引用了什么工具就显示什么（高亮），
+ * 一个工具都没引用显示「纯对话」。不再用写死的一组标签——那是摆设。
+ * 返回 (标签, 是否高亮)；命令行标签文字随 Shizuku 解锁状态变化。
+ */
+private fun permChips(body: String, shizukuReady: Boolean): List<Pair<String, Boolean>> {
+    fun used(vararg patterns: String) = patterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(body) }
+    val out = mutableListOf<Pair<String, Boolean>>()
+    if (used("read_file", "write_file", "保存[到至]", "写[入到]文件", "导[出出]", "生成文件")) out += "文件读写" to true
+    if (used("fetch_url", "https?://", "\\bcurl\\b", "\\bapi\\b", "接口", "网页", "网络请求")) out += "HTTP" to true
+    if (used("run_python", "python", "\\.py\\b")) out += "Python" to true
+    if (used("memory_(read|write)", "长期记忆", "记住", "记忆")) out += "记忆" to true
+    if (used("run_command", "shell", "命令行", "\\badb\\b", "终端", "terminal"))
+        out += (if (shizukuReady) "命令行·就绪" else "命令行·需解锁") to shizukuReady
+    if (out.isEmpty()) out += "纯对话 · 不调用工具" to false
+    return out
+}
+
 @Composable
 fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var skills by remember { mutableStateOf(engine.skills) }
@@ -1475,17 +1493,16 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            TagChip("文件读写", accent = true)
-                            TagChip("HTTP", accent = true)
-                            TagChip("记忆", accent = true)
-                        // 命令行 chip 跟随 Shizuku 实际状态：解锁了就亮绿（其余为静态声明）
-                        TagChip(if (shizukuReady) "命令行·就绪" else "命令行·关闭", accent = shizukuReady, dim = !shizukuReady)
-                        }
-                    }
-                }
-            }
-        }
-    }
+                            // 按技能正文特征动态生成：只显示该技能真正会用到的工作能力（全绿=正文里引用了）
+                            permChips(skill.body, shizukuReady).forEach { (label, on) ->
+                                TagChip(label, accent = on, dim = !on)
+                            }
+                        } // FlowRow
+                    } // Column（卡片内容）
+                } // Surface
+            } // items
+        } // LazyColumn
+    } // 页面根 Column
 
     // 合规确认弹窗（闸门启用唯一入口）
     confirmSkill?.let { skill ->
