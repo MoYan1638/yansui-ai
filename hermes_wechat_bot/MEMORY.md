@@ -592,3 +592,7 @@
 ## 2026-12-01 v0.8.107 Skill 库闪退（重名 key）
 - **LazyColumn items(key=...) 重名直接闪退**（IllegalArgumentException: Key xxx was already used），且只在滑到那条目时崩——用户报"下滑闪退"先查 logcat -b crash，一眼定位。技能按目录扫描加载 + SKILL.md front-matter 的 name 字段做标识，同一技能经两个渠道安装（Prompt 保存 + zip 导入）落在不同目录 → 两条同名记录。
 - 修复三层：加载 distinctBy name；删除时遍历 skillsDir 下所有目录（目录名或 parse().name 匹配都删），否则副本删不干净；开关状态本来就按 name 存，去重语义一致。
+
+## 2026-12-01 v0.8.109 授权标签动态化
+- 用户点破"写死的授权标签是摆设"：改成 permChips(body) 按技能正文特征扫描（read_file/fetch_url/python/run_command/memory_ 等 regex 命中才显示，全未命中显示「纯对话」）。命令行标签文字随 Shizuku granted() 动态变化。
+- **替换一段带尾随闭括号的代码块时最容易弄丢结尾的 `}`**：old_string 吞掉了 N 个闭括号，new_string 忘记补回，编译错误却报在几百行外（"local function"/"Expecting '}' at EOF"）。对策：改完立刻 `git diff` 数括号，或用 python 脚本按行算 brace depth 验证每个顶层 fun 收口在 depth 0。

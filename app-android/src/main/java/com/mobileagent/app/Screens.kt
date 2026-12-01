@@ -1123,11 +1123,12 @@ private val GateMark = "【合规闸门】"
 private fun permChips(body: String, shizukuReady: Boolean): List<Pair<String, Boolean>> {
     fun used(vararg patterns: String) = patterns.any { Regex(it, RegexOption.IGNORE_CASE).containsMatchIn(body) }
     val out = mutableListOf<Pair<String, Boolean>>()
-    if (used("read_file", "write_file", "保存[到至]", "写[入到]文件", "导[出出]", "生成文件")) out += "文件读写" to true
-    if (used("fetch_url", "https?://", "\\bcurl\\b", "\\bapi\\b", "接口", "网页", "网络请求")) out += "HTTP" to true
-    if (used("run_python", "python", "\\.py\\b")) out += "Python" to true
-    if (used("memory_(read|write)", "长期记忆", "记住", "记忆")) out += "记忆" to true
-    if (used("run_command", "shell", "命令行", "\\badb\\b", "终端", "terminal"))
+    // 只认明确的工具调用特征（read_file/write_file/fetch_url/...），普通词（保存/接口/网页）不算——否则又成摆设
+    if (used("read_file", "write_file")) out += "文件读写" to true
+    if (used("fetch_url", "\\bcurl\\b", "http_post", "http_get")) out += "HTTP" to true
+    if (used("run_python", "python3?", "\\.py\\b")) out += "Python" to true
+    if (used("memory_(read|write)", "长期记忆")) out += "记忆" to true
+    if (used("run_command", "\\bshell\\b", "命令行", "\\badb\\b"))
         out += (if (shizukuReady) "命令行·就绪" else "命令行·需解锁") to shizukuReady
     if (out.isEmpty()) out += "纯对话 · 不调用工具" to false
     return out
