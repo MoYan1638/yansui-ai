@@ -116,7 +116,7 @@ class AgentTaskService : Service() {
                     .take(10)
                     .forEach { feed(engine.sessionChat(it.id)) }
                 if (sb.isBlank()) {
-                    ProactiveNotifier.notify(context, "● 每周回顾", "这一周我们还没有聊过天，下周记得来找我说说话呀。")
+                    ProactiveNotifier.notify(context, "● 每周回顾", "这一周我们还没有聊过天，下周记得来找我说说话呀。", focusSection = 4)
                     return
                 }
                 val prompt = "以下是你和用户最近一周的对话记录。请生成一段温暖的每周相处回顾（200 字以内），" +
@@ -139,13 +139,13 @@ class AgentTaskService : Service() {
                         .format(java.util.Date())
                     f.appendText("\n## $dateLabel\n$reply\n")
                 }
-                ProactiveNotifier.notify(context, "● 每周回顾", reply)
+                ProactiveNotifier.notify(context, "● 每周回顾", reply, focusSection = 4)
             } catch (e: Exception) {
-                ProactiveNotifier.notify(context, "● 每周回顾", "回顾生成失败：${e.message ?: e.javaClass.simpleName}")
+                ProactiveNotifier.notify(context, "● 每周回顾", "回顾生成失败：${e.message ?: e.javaClass.simpleName}", focusSection = 4)
             }
         }
 
-        /** 任务结果通知：从 Receiver 搬来，前台服务和旧路径共用 */
+        /** 任务结果通知：从 Receiver 搬来，前台服务和旧路径共用；点通知深链到设置页主动任务区块 */
         fun notifyTaskResult(context: Context, title: String, text: String) {
             // 只建议不强制：未授权通知权限则静默把结果写进 lastResult，不打扰
             if (Build.VERSION.SDK_INT >= 33 &&
@@ -160,7 +160,8 @@ class AgentTaskService : Service() {
             }
             val pi = android.app.PendingIntent.getActivity(
                 context, 0,
-                Intent(context, MainActivity::class.java),
+                Intent(context, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_FOCUS_SECTION, 4),
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
             )
             val n = NotificationCompat.Builder(context, "agent_tasks")

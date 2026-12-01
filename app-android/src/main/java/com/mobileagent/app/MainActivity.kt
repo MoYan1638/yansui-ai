@@ -1,5 +1,6 @@
 package com.mobileagent.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,14 +15,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
+/** 通知深链（V3）：点「主动任务/每周回顾」通知直接落到设置页的对应区块，而不是干巴巴回到主页 */
+object DeepLink {
+    /** 非空 = 通知点了，AppScaffold 消费后置回 null */
+    var pendingFocusSection by mutableStateOf<Int?>(null)
+}
+
 class MainActivity : ComponentActivity() {
 
     private val engine by lazy { AgentEngine(this) }
+
+    private fun consumeIntent(intent: Intent?) {
+        val section = intent?.getIntExtra(EXTRA_FOCUS_SECTION, -1) ?: -1
+        if (section >= 0) DeepLink.pendingFocusSection = section
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         engine.initialize()
+        consumeIntent(intent)
         // 启动即清理历史遗留的下载任务与「下载完成」通知：点通知会重开安装器，
         // 必须在主界面（不进设置页）也生效，否则「更新好了还一直弹安装」
         AppUpdater.clearFinishedTasks(this, AppUpdater.currentVersion(this))
@@ -48,5 +61,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        consumeIntent(intent) // singleTop：App 在前台时点通知走这里
+    }
+
+    companion object {
+        const val EXTRA_FOCUS_SECTION = "focus_section"
     }
 }

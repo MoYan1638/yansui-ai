@@ -88,6 +88,11 @@ object CronStore {
         save(context, all(context).filterNot { it.id == id })
     }
 
+    /** 编辑任务（V3）：按 id 覆盖；调用方负责重新调度闹钟 */
+    fun update(context: Context, task: CronTask) {
+        save(context, all(context).map { if (it.id == task.id) task else it })
+    }
+
     fun updateResult(context: Context, id: String, result: String) {
         save(context, all(context).map { if (it.id == id) it.copy(lastResult = result.take(300)) else it })
     }

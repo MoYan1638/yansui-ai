@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -351,6 +352,15 @@ fun AppScaffold(engine: AgentEngine) {
     // HorizontalPager：页面是真实横滑的，导航拖拽/点按/页面滑动都驱动同一个 pagerState，
     // 所以拖导航时整页跟手，反过来滑页面时导航透镜也会跟着走
     val pagerState = rememberPagerState(pageCount = { 3 })
+
+    // 通知深链（V3）：点任务/回顾通知直接落到对应设置区块，消费后置空
+    LaunchedEffect(DeepLink.pendingFocusSection) {
+        DeepLink.pendingFocusSection?.let { target ->
+            settingsSection = target
+            navScope.launch { pagerState.scrollToPage(2) }
+            DeepLink.pendingFocusSection = null
+        }
+    }
 
     // 页面底色带一层极淡的强调色晕染（底部最浓）：柔光玻璃需要"有东西可折"，纯平色玻璃会显脏
     Box(
@@ -1793,33 +1803,53 @@ fun SettingsScreen(
     // 详情页按系统返回键回主页，而不是退出 App
     androidx.activity.compose.BackHandler(enabled = currentSection >= 0) { onSectionChange(-1) }
 
-    // 数据备份/恢复（导出明文 Key 随包走，换机可恢复；UI 提示妥善保管）
+    // 数据备份/恢复（导出明文 Key 随包走，换机可恢复；可选密码加密整包；UI 提示妥善保管）
     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     var backupMsg by remember { mutableStateOf("") }
     var confirmRestore by remember { mutableStateOf(false) }
+    var showExportPwd by remember { mutableStateOf(false) }
+    var exportPwd by remember { mutableStateOf("") }
+    var showRestorePwd by remember { mutableStateOf(false) }
+    var restorePwd by remember { mutableStateOf("") }
+    var pendingRestoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    fun runExport(uri: android.net.Uri, pwd: String?) {
+        backupMsg = "正在导出…"
+        Thread {
+            val r = BackupManager.export(ctx, engine.root, uri, pwd)
+            mainHandler.post { backupMsg = r.message }
+        }.start()
+    }
+    fun runRestore(uri: android.net.Uri, pwd: String?) {
+        backupMsg = "正在恢复…"
+        Thread {
+            val r = BackupManager.import(ctx, engine.root, uri, pwd)
+            mainHandler.post {
+                backupMsg = r.message
+                if (r.ok) {
+                    // 恢复后磁盘数据变了，但引擎内存还是旧的——重建 Activity 让全新引擎从盘重载
+                    (ctx as? android.app.Activity)?.recreate()
+                } else if (r.needsPassword) {
+                    backupMsg = ""
+                    showRestorePwd = true
+                }
+            }
+        }.start()
+    }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        backupMsg = "正在导出…"
-        Thread {
-            val r = BackupManager.export(ctx, engine.root, uri)
-            mainHandler.post { backupMsg = r.message }
-        }.start()
+        val pwd = exportPwd.takeIf { it.isNotBlank() }
+        exportPwd = ""
+        runExport(uri, pwd)
     }
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        backupMsg = "正在恢复…"
-        Thread {
-            val r = BackupManager.import(ctx, engine.root, uri)
-            mainHandler.post {
-                backupMsg = r.message
-                // 恢复后磁盘数据变了，但引擎内存还是旧的——重建 Activity 让全新引擎从盘重载
-                if (r.ok) (ctx as? android.app.Activity)?.recreate()
-            }
-        }.start()
+        pendingRestoreUri = uri
+        runRestore(uri, null)
     }
 
     // Shizuku（可选能力，只建议不强制）
@@ -1976,6 +2006,7 @@ fun SettingsScreen(
     // 主动任务
     var tasks by remember { mutableStateOf(CronStore.all(ctx)) }
     var showAddTask by remember { mutableStateOf(false) }
+    var editTask by remember { mutableStateOf<CronTask?>(null) }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     // resumeTick 变化时重读权限状态（从系统设置返回自动刷新）
     val notifGranted = remember(resumeTick) {
@@ -2445,19 +2476,14 @@ fun SettingsScreen(
                 SectionLabel("数据备份")
                 SettingsCard {
                     Text(
-                        "导出一个备份文件，换机或重装后恢复对话、记忆、人设与设置。备份含明文 API Key，请只存在自己的设备里、不要外传。",
+                        "导出一个备份文件，换机或重装后恢复对话、记忆、人设与设置。备份含明文 API Key，请只存在自己的设备里、不要外传；设置密码后整包加密，含 Key 也可放心存。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
-                            onClick = {
-                                val name = "言岁AI备份-" + java.text.SimpleDateFormat(
-                                    "yyyyMMdd-HHmm", java.util.Locale.US
-                                ).format(java.util.Date()) + ".zip"
-                                exportLauncher.launch(name)
-                            },
+                            onClick = { exportPwd = ""; showExportPwd = true },
                             shape = RoundedCornerShape(UiRadius.Small)
                         ) { Text("导出备份") }
                         OutlinedButton(
@@ -2489,6 +2515,78 @@ fun SettingsScreen(
                         },
                         dismissButton = {
                             TextButton(onClick = { confirmRestore = false }) { Text("取消") }
+                        }
+                    )
+                }
+                // 导出密码：留空直接导出，填了则整包 AES-256-GCM 加密
+                if (showExportPwd) {
+                    AppDialog(
+                        onDismissRequest = { showExportPwd = false },
+                        title = { Text("备份加密（可选）") },
+                        text = {
+                            Column {
+                                Text(
+                                    "设置密码后备份整包加密，文件丢失/外传也不会泄露对话和 Key。密码忘了就解不开了，请记牢。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = exportPwd,
+                                    onValueChange = { exportPwd = it },
+                                    label = { Text("密码（留空则不加密）") },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showExportPwd = false
+                                val name = "言岁AI备份-" + java.text.SimpleDateFormat(
+                                    "yyyyMMdd-HHmm", java.util.Locale.US
+                                ).format(java.util.Date()) + ".zip"
+                                exportLauncher.launch(name)
+                            }) { Text("继续导出") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showExportPwd = false; exportPwd = "" }) { Text("取消") }
+                        }
+                    )
+                }
+                // 恢复加密备份：导出时设了密码，这里输入后带密码重试
+                if (showRestorePwd) {
+                    AppDialog(
+                        onDismissRequest = { showRestorePwd = false },
+                        title = { Text("该备份已加密") },
+                        text = {
+                            Column {
+                                Text(
+                                    "这个备份导出时设置了密码，输入后才能恢复。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = restorePwd,
+                                    onValueChange = { restorePwd = it },
+                                    label = { Text("备份密码") },
+                                    singleLine = true,
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showRestorePwd = false
+                                pendingRestoreUri?.let { runRestore(it, restorePwd.takeIf { p -> p.isNotBlank() }) }
+                                restorePwd = ""
+                            }) { Text("恢复") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showRestorePwd = false; restorePwd = "" }) { Text("取消") }
                         }
                     )
                 }
@@ -2832,6 +2930,14 @@ fun SettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
+                                    .clickable { editTask = task },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "编辑任务", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
                                     .clickable {
                                         CronStore.remove(ctx, task.id)
                                         CronScheduler.cancel(ctx, task.id)
@@ -2985,6 +3091,58 @@ fun SettingsScreen(
                 ) { Text("添加") }
             },
             dismissButton = { TextButton(onClick = { showAddTask = false }) { Text("取消") } }
+        )
+    }
+
+    // 编辑主动任务对话框（V3）：预填原值，保存后重排闹钟
+    editTask?.let { et ->
+        var taskPrompt by remember(et.id) { mutableStateOf(et.prompt) }
+        var taskTime by remember(et.id) { mutableStateOf(et.time) }
+        var taskRepeat by remember(et.id) { mutableStateOf(et.repeat) }
+        var taskError by remember(et.id) { mutableStateOf<String?>(null) }
+        AppDialog(
+            onDismissRequest = { editTask = null },
+            title = { Text("编辑主动任务") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = taskPrompt, onValueChange = { taskPrompt = it },
+                        label = { Text("任务描述（发给 Agent）") },
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
+                    )
+                    OutlinedTextField(
+                        value = taskTime, onValueChange = { taskTime = it },
+                        label = { Text("触发时间（HH:mm，24 小时制）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("每天重复", style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.width(12.dp))
+                        Switch(checked = taskRepeat, onCheckedChange = { taskRepeat = it })
+                    }
+                    taskError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (taskPrompt.isBlank()) taskError = "任务描述不能为空"
+                        else if (!Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(taskTime.trim())) taskError = "时间格式不对，例：08:00"
+                        else {
+                            CronScheduler.cancel(ctx, et.id) // 时间可能变了：先取消旧闹钟再重排
+                            val updated = et.copy(prompt = taskPrompt.trim(), time = taskTime.trim(), repeat = taskRepeat)
+                            CronStore.update(ctx, updated)
+                            CronScheduler.scheduleNext(ctx, updated)
+                            tasks = CronStore.all(ctx)
+                            editTask = null
+                        }
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { editTask = null }) { Text("取消") } }
         )
     }
 

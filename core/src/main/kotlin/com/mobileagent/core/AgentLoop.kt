@@ -280,31 +280,55 @@ class TurnCancelled : RuntimeException("用户停止了生成")
         "（该结果不可用：不要基于此继续推理，换方法或向用户说明）"
     }
 
-    /** 兜底三：上下文压缩。超阈值时把早期消息内容替换为占位符，最近 KEEP_RECENT 条不动 */
+    /**
+     * 兜底三：上下文预算（V3）。超阈值时把早期消息替换为占位符，最近 KEEP_RECENT 条不动。
+     * 压缩是预算式的：一轮压完仍超限就再往前扩大范围，直到回到预算内或没有可压的；
+     * 前缀全部压完仍超限（通常是最近某条工具结果抓了整页/超长输出），把最大的那条
+     * 工具结果也压成摘要——预算守得住，不能让单条巨无霸把上下文顶爆。
+     */
     private fun compressIfNeeded(history: MutableList<JsonElement>) {
-        val totalChars = history.sumOf { it.toString().length }
+        var totalChars = history.sumOf { it.toString().length }
         if (totalChars <= COMPRESS_TRIGGER_CHARS) return
-        val cutoff = maxOf(0, history.size - KEEP_RECENT)
-        for (i in 0 until cutoff) {
-            val m = history[i].jsonObject
-            val role = m["role"]?.jsonPrimitive?.contentOrNull ?: continue
-            // content 可能是多段数组（带图消息）：jsonPrimitive 直接取会抛异常，先安全转型
-            val contentStr = (m["content"] as? JsonPrimitive)?.contentOrNull
-            if (role == "user" && contentStr?.startsWith("[压缩]") == true) continue
-            if (role == "tool") {
-                history[i] = buildJsonObject {
+        var cutoff = maxOf(0, history.size - KEEP_RECENT)
+        while (totalChars > COMPRESS_TRIGGER_CHARS && cutoff > 0) {
+            for (i in 0 until cutoff) {
+                val m = history[i].jsonObject
+                val role = m["role"]?.jsonPrimitive?.contentOrNull ?: continue
+                // content 可能是多段数组（带图消息）：jsonPrimitive 直接取会抛异常，先安全转型
+                val contentStr = (m["content"] as? JsonPrimitive)?.contentOrNull
+                if (role == "user" && contentStr?.startsWith("[压缩]") == true) continue
+                if (role == "tool") {
+                    history[i] = buildJsonObject {
+                        put("role", JsonPrimitive("tool"))
+                        m["tool_call_id"]?.let { put("tool_call_id", it) }
+                        put("content", JsonPrimitive("[早期工具结果已压缩]"))
+                    }
+                } else {
+                    // assistant 带 tool_calls 时必须原样保留 tool_calls：
+                    // 丢掉它，紧随其后的 tool 结果消息就成了「孤儿」，DeepSeek 等会直接 400
+                    val tc = m["tool_calls"]
+                    history[i] = buildJsonObject {
+                        put("role", JsonPrimitive(role))
+                        if (role == "assistant" && tc != null) put("tool_calls", tc)
+                        put("content", JsonPrimitive("[压缩] ${contentStr?.take(100) ?: ""}"))
+                    }
+                }
+            }
+            totalChars = history.sumOf { it.toString().length }
+            if (totalChars > COMPRESS_TRIGGER_CHARS) cutoff = cutoff * 3 / 4 // 还超就再压一批
+        }
+        // 最后一道：剩余超限来自近期单条超大工具结果时，压最大那条（保留前 400 字摘要）
+        if (totalChars > COMPRESS_TRIGGER_CHARS) {
+            val biggest = history.withIndex()
+                .filter { it.value.jsonObject["role"]?.jsonPrimitive?.contentOrNull == "tool" }
+                .maxByOrNull { it.value.toString().length }
+            if (biggest != null && biggest.value.toString().length > 4000) {
+                val m = biggest.value.jsonObject
+                val text = (m["content"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                history[biggest.index] = buildJsonObject {
                     put("role", JsonPrimitive("tool"))
                     m["tool_call_id"]?.let { put("tool_call_id", it) }
-                    put("content", JsonPrimitive("[早期工具结果已压缩]"))
-                }
-            } else {
-                // assistant 带 tool_calls 时必须原样保留 tool_calls：
-                // 丢掉它，紧随其后的 tool 结果消息就成了「孤儿」，DeepSeek 等会直接 400
-                val tc = m["tool_calls"]
-                history[i] = buildJsonObject {
-                    put("role", JsonPrimitive(role))
-                    if (role == "assistant" && tc != null) put("tool_calls", tc)
-                    put("content", JsonPrimitive("[压缩] ${contentStr?.take(100) ?: ""}"))
+                    put("content", JsonPrimitive("[工具结果过长已压缩，保留开头] " + text.take(400)))
                 }
             }
         }

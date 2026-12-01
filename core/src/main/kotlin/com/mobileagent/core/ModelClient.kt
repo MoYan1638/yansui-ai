@@ -58,19 +58,36 @@ data class ModelConfig(
     }
 }
 
-class ModelException(message: String) : Exception(message)
+/** retryable=true 表示网络抖动/限流/服务端错误这类可自动重试的失败；false 表示 Key/参数类硬错误 */
+class ModelException(
+    message: String,
+    val httpCode: Int? = null,
+    val retryable: Boolean = false
+) : Exception(message)
 
 /**
  * 模型适配层：统一走 OpenAI 兼容协议（chat/completions + tool calling），
  * 零 SDK 依赖。HTTP 用 HttpURLConnection —— JVM 与 Android 全版本通用
  * （教训：java.net.http.HttpClient 是桌面 JVM 专属 API，Android 上直接 NoClassDefFoundError）。
  * 各家 API 与 Ollama/LM Studio 均吃这一个口。
+ *
+ * 可靠性（V3）：网络抖动 / 429 / 5xx 自动重试（指数退避 1s→2s→4s，最多 3 次）；
+ * 错误统一分类成人话（Key 无效 / 地址或模型名不对 / 限流额度不足 / 服务端错误 / 网络不通）。
  */
 class ModelClient(private val config: ModelConfig) {
 
+    companion object {
+        /** 自动重试上限（首次之外再试 3 次），退避 1s / 2s / 4s */
+        const val MAX_RETRIES = 3
+        const val BACKOFF_BASE_MS = 1000L
+
+        /** 网络抖动重试间隔上限兜底：读超时本来就长，退避别再翻太狠 */
+        fun backoffMs(attempt: Int): Long = BACKOFF_BASE_MS shl (attempt - 1).coerceIn(0, 2)
+    }
+
     /**
      * 发起一轮对话。messages 为 OpenAI 格式数组，tools 非空时带上工具 Schema。
-     * 返回响应 JSON（取 choices[0].message）。
+     * 返回响应 JSON（取 choices[0].message）。可重试失败内部自动退避重试。
      */
     fun chat(messages: List<JsonElement>, tools: List<Tool>): JsonObject {
         val body = buildJsonObject {
@@ -81,6 +98,30 @@ class ModelClient(private val config: ModelConfig) {
                 put("tools", JsonArray(tools.map { it.toOpenAiSchema() }))
             }
         }
+        var attempt = 0
+        var lastError: ModelException? = null
+        while (attempt <= MAX_RETRIES) {
+            if (attempt > 0) {
+                try { Thread.sleep(backoffMs(attempt)) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+            }
+            try {
+                return doChat(body)
+            } catch (e: ModelException) {
+                if (!e.retryable) throw e
+                lastError = e
+                attempt++
+            } catch (e: java.io.IOException) {
+                lastError = ModelException(
+                    "网络连接失败：连不上 ${config.baseUrl}（${e.message ?: e.javaClass.simpleName}），请检查网络或接口地址",
+                    retryable = true
+                )
+                attempt++
+            }
+        }
+        throw lastError ?: ModelException("模型调用失败（未知原因）")
+    }
+
+    private fun doChat(body: JsonObject): JsonObject {
         val conn = java.net.URI("${config.baseUrl}/chat/completions").toURL()
             .openConnection() as java.net.HttpURLConnection
         try {
@@ -96,12 +137,30 @@ class ModelClient(private val config: ModelConfig) {
                 conn.inputStream.readBytes().toString(Charsets.UTF_8)
             else
                 conn.errorStream?.readBytes()?.toString(Charsets.UTF_8) ?: ""
-            if (code != 200) {
-                throw ModelException("HTTP $code: ${respBody.take(500)}")
-            }
+            if (code != 200) throw httpError(code, respBody)
             return Json.parseToJsonElement(respBody).jsonObject
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** HTTP 错误分类（V3）：retryable 只限 429 与 5xx；其余是 Key/地址/参数类硬错误，重试无意义 */
+    private fun httpError(code: Int, body: String): ModelException {
+        val detail = body.take(300)
+        val (message, retryable) = when {
+            code == 401 || code == 403 ->
+                "API Key 无效或无权限（HTTP $code），请到设置页检查 Key 是否正确、是否有该模型的调用权限" to false
+            code == 404 ->
+                "接口地址或模型名不对（HTTP 404）：请检查 BASE URL 是否以 /v1 等正确路径结尾、模型名是否拼写正确" to false
+            code == 429 ->
+                "触发限流或额度不足（HTTP 429），已自动重试仍失败：稍等一会再试，或检查账户额度" to true
+            code == 400 ->
+                "请求被接口拒绝（HTTP 400）：${detail.ifBlank { "常见原因是模型名不存在或参数不被支持" }}" to false
+            code in 500..599 ->
+                "接口服务端出错（HTTP $code），已自动重试仍失败：通常是供应商临时故障，稍后再试" to true
+            else ->
+                "接口返回异常状态（HTTP $code）：${detail.ifBlank { "无响应体" }}" to false
+        }
+        return ModelException(message, httpCode = code, retryable = retryable)
     }
 }

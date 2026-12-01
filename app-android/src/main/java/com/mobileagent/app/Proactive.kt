@@ -100,7 +100,8 @@ class WeeklyRecapReceiver : BroadcastReceiver() {
 }
 
 object ProactiveNotifier {
-    fun notify(context: Context, title: String, text: String) {
+    /** focusSection：通知点击后落到的设置页区块（-1 = 不指定，回主页） */
+    fun notify(context: Context, title: String, text: String, focusSection: Int = -1) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -111,9 +112,11 @@ object ProactiveNotifier {
                 android.app.NotificationChannel("proactive", "主动提醒", android.app.NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
+        val intent = Intent(context, MainActivity::class.java)
+        if (focusSection >= 0) intent.putExtra(MainActivity.EXTRA_FOCUS_SECTION, focusSection)
         val pi = PendingIntent.getActivity(
             context, 1,
-            Intent(context, MainActivity::class.java),
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(context, "proactive")

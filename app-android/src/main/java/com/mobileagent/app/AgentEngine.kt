@@ -739,10 +739,16 @@ class AgentEngine(
         }.getOrNull()
     }
 
-    /** 历史会话列表（新的在前） */
+    /** 历史会话列表（新的在前）。
+     *  会话索引缓存（V3）：解析每个会话文件抽标题/轮数是列表打开慢的主因，
+     *  按 sessions 目录 mtime 缓存——目录没变直接复用上次结果，归档/删除自动失效 */
+    private var sessionIndexCache: Pair<Long, List<SessionInfo>>? = null
+
     fun archivedSessions(): List<SessionInfo> = runCatching {
         if (!Files.exists(sessionsDir)) return emptyList()
-        Files.list(sessionsDir).use { stream ->
+        val dirMtime = runCatching { Files.getLastModifiedTime(sessionsDir).toMillis() }.getOrElse { 0L }
+        sessionIndexCache?.takeIf { it.first == dirMtime }?.let { return it.second }
+        val list = Files.list(sessionsDir).use { stream ->
             stream.filter { it.fileName.toString().endsWith(".json") }
                 .sorted(Comparator.reverseOrder())
                 .map { p ->
@@ -764,6 +770,8 @@ class AgentEngine(
                     )
                 }.collect(java.util.stream.Collectors.toList())
         }
+        sessionIndexCache = dirMtime to list
+        list
     }.getOrDefault(emptyList())
 
     /** 读取某个归档会话的可显示消息 */
