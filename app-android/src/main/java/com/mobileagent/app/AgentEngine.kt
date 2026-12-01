@@ -785,6 +785,39 @@ class AgentEngine(
         chatPairs(Json.parseToJsonElement(f.readTextCompat()).jsonArray)
     }.getOrDefault(emptyList())
 
+    /** 历史全文搜索单条命中：所属会话 + 消息序号（供跳转定位）+ 片段文本 */
+    data class SessionHit(val session: SessionInfo, val msgIndex: Int, val role: String, val snippet: String)
+
+    /**
+     * 跨归档会话全文搜索（大小写不敏感）。
+     * 按会话时间倒序逐条消息匹配，返回全部命中（截前 60 条防超长会话刷屏）。
+     * 片段截取：以首个命中位置为中心的前后上下文，约 60 字。
+     * 调用方须在后台线程（IO/Default）调用——逐会话解析 JSON，量大会卡主线程。
+     */
+    fun searchSessions(query: String): List<SessionHit> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val out = mutableListOf<SessionHit>()
+        for (s in archivedSessions()) {
+            val msgs = sessionChat(s.id)
+            for ((i, pair) in msgs.withIndex()) {
+                val (role, content) = pair
+                val idx = content.lowercase().indexOf(q.lowercase())
+                if (idx < 0) continue
+                val start = maxOf(0, idx - 22)
+                val end = minOf(content.length, idx + q.length + 38)
+                val snippet = buildString {
+                    if (start > 0) append("…")
+                    append(content.substring(start, end).replace("\n", " "))
+                    if (end < content.length) append("…")
+                }
+                out.add(SessionHit(s, i, role, snippet))
+                if (out.size >= 60) return out
+            }
+        }
+        return out
+    }
+
     /**
      * 新会话：当前对话归档到历史，然后清空上下文开新话题（长期记忆保留）。
      * 任务执行中返回 null。

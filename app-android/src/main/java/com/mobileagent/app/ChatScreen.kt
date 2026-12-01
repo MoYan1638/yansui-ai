@@ -138,6 +138,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.material3.HorizontalDivider
@@ -403,6 +405,34 @@ private fun ThinkingDots() {
 }
 
 // ---------- 气泡（原型：AI 描边左尖角 / 用户 accent 底右尖角；长按浮出操作菜单） ----------
+
+/** 历史搜索命中片段：query 出现处用主色底高亮（大小写不敏感，与 searchSessions 匹配口径一致） */
+@Composable
+private fun HighlightSnippet(
+    text: String,
+    query: String,
+    style: androidx.compose.ui.text.TextStyle,
+    baseColor: Color,
+) {
+    val q = query.trim()
+    val hi = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+    val styled = remember(text, q, hi) {
+        buildAnnotatedString {
+            if (q.isEmpty()) { append(text); return@buildAnnotatedString }
+            val lower = text.lowercase()
+            val ql = q.lowercase()
+            var i = 0
+            while (i < text.length) {
+                val hit = lower.indexOf(ql, i)
+                if (hit < 0) { append(text.substring(i)); break }
+                if (hit > i) append(text.substring(i, hit))
+                withStyle(SpanStyle(background = hi)) { append(text.substring(hit, hit + q.length)) }
+                i = hit + q.length
+            }
+        }
+    }
+    Text(styled, style = style, color = baseColor)
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1297,6 +1327,11 @@ fun ChatScreen(
     var showPicker by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var viewingSession by remember { mutableStateOf<AgentEngine.SessionInfo?>(null) }
+    // 历史搜索：query 非空时跨归档会话全文检索；命中后跳转目标消息下标（-1 = 普通从列表进入）
+    var historyQuery by remember { mutableStateOf("") }
+    var historyResults by remember { mutableStateOf<List<AgentEngine.SessionHit>>(emptyList()) }
+    var historySearching by remember { mutableStateOf(false) }
+    var viewingJumpIdx by remember { mutableStateOf(-1) }
     var currentModel by remember { mutableStateOf(engine.config?.model) }
     var pendingConfirm by remember { mutableStateOf<Pair<String, (Boolean) -> Unit>?>(null) }
     var menuIdx by remember { mutableStateOf(-1) } // 长按浮出菜单的 items 下标（-1 无）
@@ -2581,46 +2616,153 @@ fun ChatScreen(
         )
     }
 
-    // 历史会话列表（新话题归档后在这里回看）
+    // 历史搜索（原「历史会话」列表升级）：输入关键词跨归档会话全文检索，命中可跳转到对应消息
     if (showHistory) {
         val sessions = remember(showHistory) { engine.archivedSessions() }
+        LaunchedEffect(historyQuery) {
+            if (historyQuery.isBlank()) {
+                historyResults = emptyList(); historySearching = false; return@LaunchedEffect
+            }
+            historySearching = true
+            delay(250) // 防抖：连续输入只在停顿后检索
+            historyResults = withContext(Dispatchers.Default) {
+                engine.searchSessions(historyQuery)
+            }
+            historySearching = false
+        }
         AppDialog(
             onDismissRequest = { showHistory = false },
-            title = { Text("历史会话") },
+            title = { Text("历史搜索") },
             text = {
-                if (sessions.isEmpty()) {
-                    Text(
-                        "还没有历史会话。点右上角「＋」开新话题时，当前对话会归档到这里。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 380.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(sessions) { s ->
-                            Surface(
-                                onClick = { viewingSession = s },
-                                shape = RoundedCornerShape(UiRadius.Small),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                // 搜索框：新拟态凹陷，与技能页同款
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .neuInset(RoundedCornerShape(UiRadius.Medium))
+                ) {
+                    BasicTextField(
+                        value = historyQuery,
+                        onValueChange = { historyQuery = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                        singleLine = true,
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (historyQuery.isEmpty()) {
                                     Text(
-                                        s.title.ifBlank { "（空会话）" },
+                                        "搜索历史对话内容",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        "${s.timeLabel} · ${s.count} 轮对话",
-                                        style = MonoStyle,
-                                        fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+                                inner()
+                            }
+                        }
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                when {
+                    // 空查询：回退到原会话列表，浏览照旧
+                    historyQuery.isBlank() -> {
+                        if (sessions.isEmpty()) {
+                            Text(
+                                "还没有历史会话。点右上角「＋」开新话题时，当前对话会归档到这里。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = 340.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(sessions) { s ->
+                                    Surface(
+                                        onClick = { viewingSession = s; viewingJumpIdx = -1; showHistory = false },
+                                        shape = RoundedCornerShape(UiRadius.Small),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                                            Text(
+                                                s.title.ifBlank { "（空会话）" },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                "${s.timeLabel} · ${s.count} 轮对话",
+                                                style = MonoStyle,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    historySearching -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("搜索中…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    historyResults.isEmpty() -> {
+                        Text(
+                            "没有找到包含「${historyQuery.trim()}」的历史消息",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 14.dp)
+                        )
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 340.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(historyResults) { h ->
+                                Surface(
+                                    onClick = { viewingSession = h.session; viewingJumpIdx = h.msgIndex; showHistory = false },
+                                    shape = RoundedCornerShape(UiRadius.Small),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                h.session.title.ifBlank { "（空会话）" },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                h.session.timeLabel,
+                                                style = MonoStyle,
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        HighlightSnippet(
+                                            text = (if (h.role == "user") "我：" else "AI：") + h.snippet,
+                                            query = historyQuery,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            baseColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2633,11 +2775,18 @@ fun ChatScreen(
         )
     }
 
-    // 查看某条历史会话（只读）
+    // 查看某条历史会话（只读；从搜索命中进入时定位并高亮目标消息）
     viewingSession?.let { s ->
         val msgs = remember(s.id) { engine.sessionChat(s.id) }
+        val viewListState = rememberLazyListState()
+        LaunchedEffect(s.id, viewingJumpIdx) {
+            if (viewingJumpIdx in 1 until msgs.size) {
+                // 命中定位：先滚到目标前一条，让目标消息不出现在列表最顶端被裁感
+                runCatching { viewListState.scrollToItem(viewingJumpIdx - 1) }
+            }
+        }
         AppDialog(
-            onDismissRequest = { viewingSession = null },
+            onDismissRequest = { viewingSession = null; viewingJumpIdx = -1 },
             title = {
                 Text(
                     s.title.ifBlank { "（空会话）" },
@@ -2647,16 +2796,25 @@ fun ChatScreen(
             },
             text = {
                 LazyColumn(
+                    state = viewListState,
                     modifier = Modifier.heightIn(max = 420.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(msgs) { (role, content) ->
-                        Bubble(content, isUser = role == "user")
+                    itemsIndexed(msgs) { idx, (role, content) ->
+                        val matched = idx == viewingJumpIdx
+                        Surface(
+                            shape = RoundedCornerShape(UiRadius.Small),
+                            color = if (matched) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent,
+                            border = if (matched) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Bubble(content, isUser = role == "user")
+                        }
                     }
                 }
             },
             confirmButton = {
-                DialogPrimary("关闭") { viewingSession = null }
+                DialogPrimary("关闭") { viewingSession = null; viewingJumpIdx = -1 }
             }
         )
     }
