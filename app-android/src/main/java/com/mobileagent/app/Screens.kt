@@ -1124,6 +1124,19 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var deleteSkillTarget by remember { mutableStateOf<Skill?>(null) } // 长按卡片弹删除确认
     var version by remember { mutableIntStateOf(0) } // 开关切换后强制刷新计数
 
+    // Shizuku 授权状态 chip：ON_RESUME 时重算（从设置页/系统授权返回自动变绿）
+    val skCtx = androidx.compose.ui.platform.LocalContext.current
+    var shizukuTick by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(skCtx) {
+        val owner = skCtx as? androidx.lifecycle.LifecycleOwner
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) shizukuTick++
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
+    val shizukuReady = remember(shizukuTick) { ShizukuGate.granted() }
+
     fun effectiveEnabled(skill: Skill) =
         engine.isSkillEnabled(skill.name) && !skill.body.startsWith(GateMark)
 
@@ -1154,7 +1167,6 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             )
         }
         // 技能市场入口（SkillHub）：内置浏览器浏览第三方技能；复制 Prompt / 系统分享两种安装法
-        val skCtx = androidx.compose.ui.platform.LocalContext.current
         Surface(
             onClick = { BrowserActivity.start(skCtx, "https://www.skillhub.cn/skills") },
             shape = RoundedCornerShape(UiRadius.Medium),
@@ -1466,7 +1478,8 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             TagChip("文件读写", accent = true)
                             TagChip("HTTP", accent = true)
                             TagChip("记忆", accent = true)
-                            TagChip("命令行·关闭", dim = true)
+                        // 命令行 chip 跟随 Shizuku 实际状态：解锁了就亮绿（其余为静态声明）
+                        TagChip(if (shizukuReady) "命令行·就绪" else "命令行·关闭", accent = shizukuReady, dim = !shizukuReady)
                         }
                     }
                 }

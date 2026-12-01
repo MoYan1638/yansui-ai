@@ -588,3 +588,7 @@
 - Compose LazyColumn 里做"连续同类条目折叠成组"的模式：不要在 items lambda 内部分支嵌套，先在 composable 外用纯函数 buildDisplayRows() 把数据流预计算成渲染行（sealed interface：One/Group），itemsIndexed 遍历渲染行——Group 出一张组卡、One 走原逻辑。执行中/待确认的条目打断缓冲保持独立，全部落定后自动成组。
 - remember(items) 用 mutableStateListOf 做键可行：List equals 是结构比较，元素替换（items[i] = new）会改变 equals → 触发重算。
 - 手工数大括号改 LazyColumn lambda 结构必翻车（多一层嵌套少/多一个 `}` 编译错误满天飞且报错位置错乱）。宁可把原 lambda 体抽成 @Composable 函数再包一层。
+
+## 2026-12-01 v0.8.107 Skill 库闪退（重名 key）
+- **LazyColumn items(key=...) 重名直接闪退**（IllegalArgumentException: Key xxx was already used），且只在滑到那条目时崩——用户报"下滑闪退"先查 logcat -b crash，一眼定位。技能按目录扫描加载 + SKILL.md front-matter 的 name 字段做标识，同一技能经两个渠道安装（Prompt 保存 + zip 导入）落在不同目录 → 两条同名记录。
+- 修复三层：加载 distinctBy name；删除时遍历 skillsDir 下所有目录（目录名或 parse().name 匹配都删），否则副本删不干净；开关状态本来就按 name 存，去重语义一致。
