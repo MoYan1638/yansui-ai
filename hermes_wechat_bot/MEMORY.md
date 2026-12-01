@@ -608,3 +608,7 @@
 
 ## v0.8.117 (2026-12-01)
 - **玻璃材质不适合信息密集浮层**：liquid glass 透底好看，但浮层底下滚着技能卡片时，bodySmall 级别的正文字发虚难读。原则：单行/短标签可用玻璃；多行正文、列表类浮层用不透明 surfaceContainerHigh + shadow，动效保留。ImageVector 的包名是 `androidx.compose.ui.graphics.vector.ImageVector`（不是 ui.graphics 直下）。
+
+## v0.8.119 (2026-12-01)
+- **Modifier.shadow 在白底卡片底边会渗出淡灰线**：`.shadow(N.dp, shape)` + `.clip(shape)` 的组合，抗锯齿边缘会让 spot shadow 在下边缘漏出一条 hairline，底色越白越明显（用户截图反馈"底下有淡淡的灰线"）。修法：信息浮层直接去掉 shadow，层次靠 0.5dp outline 描边区分；要投影就用 Surface(shadowElevation) 或外层 Box 承担。
+- **Windows Python 不认 Git Bash 的 `/e/...` 路径**：python -c 里要用 `r'E:/...'` 原生路径；bash 工具（cp/base64/git）继续用 `/e/...`，两者混用在同一条命令里是常态。
