@@ -1,7 +1,7 @@
 {
-  "version": "0.8.114",
-  "versionCode": 150,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.114/yansui-ai-0.8.114-release.apk",
-  "notes": "Skill 库「本机运行环境」入口移至标题行右上角紧凑 chip，点开在下方展开详情，页面顶部更清爽。",
+  "version": "0.8.115",
+  "versionCode": 151,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.115/yansui-ai-0.8.115-release.apk",
+  "notes": "Skill 库「运行环境」详情改为从右上角入口贴着弹出的浮层卡片，点外部或再点一次收起。",
   "date": "2026-12-01"
 }

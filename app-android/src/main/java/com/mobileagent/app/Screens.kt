@@ -13,6 +13,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -75,6 +77,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -113,7 +116,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1176,6 +1181,38 @@ private class TopRightPopupPosition : PopupPositionProvider {
     }
 }
 
+/** 环境浮层分区标题 */
+@Composable
+private fun EnvSectionLabel(text: String, color: Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        color = color
+    )
+}
+
+/** 环境浮层条目：状态图标 + 文本，悬挂对齐 */
+@Composable
+private fun EnvItemRow(icon: ImageVector, tint: Color, text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.padding(top = 2.dp).size(13.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            lineHeight = 17.sp
+        )
+    }
+}
+
 @Composable
 fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var skills by remember { mutableStateOf(engine.skills) }
@@ -1214,8 +1251,9 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             .fillMaxSize()
             .padding(horizontal = 20.dp)
     ) {
-        // 运行环境入口：收在标题行右上角的紧凑 chip，点开在下方展开详情卡
+        // 运行环境入口：收在标题行右上角的紧凑 chip，点开从右上角弹出玻璃浮层
         var showEnv by remember { mutableStateOf(false) }
+        var envClosing by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1230,7 +1268,10 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             )
             Spacer(Modifier.weight(1f))
             Surface(
-                onClick = { showEnv = !showEnv },
+                onClick = {
+                    if (showEnv) envClosing = true
+                    else { envClosing = false; showEnv = true }
+                },
                 shape = RoundedCornerShape(UiRadius.Small),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                 border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -1251,41 +1292,77 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    // 详情浮层：从右上角 chip 贴着弹出（同附件抽屉的抽屉观感），点外部或再点一次收起
+                    // 详情浮层：从右上角 chip 贴着弹出，玻璃材质 + 缩放淡入淡出（原点在右上角，指向来源的展开感）
                     if (showEnv) {
                         Popup(
                             popupPositionProvider = TopRightPopupPosition(),
-                            onDismissRequest = { showEnv = false },
+                            onDismissRequest = { envClosing = true },
                             properties = PopupProperties(focusable = true)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(UiRadius.Medium),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                                shadowElevation = 8.dp,
-                                modifier = Modifier.width(300.dp)
+                            val envAnim = remember { Animatable(0f) }
+                            LaunchedEffect(envClosing) {
+                                if (envClosing) {
+                                    envAnim.animateTo(0f, tween(120, easing = FastOutLinearInEasing))
+                                    showEnv = false
+                                    envClosing = false
+                                } else {
+                                    envAnim.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .width(300.dp)
+                                    .graphicsLayer {
+                                        alpha = envAnim.value
+                                        val t = 0.9f + 0.1f * envAnim.value
+                                        scaleX = t
+                                        scaleY = t
+                                        transformOrigin = TransformOrigin(1f, 0f)
+                                    }
+                                    .glass(shape = RoundedCornerShape(22.dp), elevation = 16.dp)
                             ) {
-                                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                                    Text(
-                                        "本机运行环境",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Info,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            "本机运行环境",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        Modifier.padding(vertical = 10.dp),
+                                        thickness = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                                     )
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(
-                                        "可直接运行：\n" +
-                                            "· Python 3.13（标准库 + requests / pyyaml / beautifulsoup4 / Pillow），技能里的 Python 脚本由 AI 自动执行\n" +
-                                            "· jq、curl（AI 执行命令时可直接调用）\n\n" +
-                                            "无法运行（装前注意）：\n" +
-                                            "· Node.js / npm 生态\n" +
-                                            "· 浏览器自动化（playwright / puppeteer / selenium）\n" +
-                                            "· Docker、本地端口服务\n" +
-                                            "· 运行时 pip install（缺库的 Python 技能会提示缺什么）",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        lineHeight = 18.sp
+                                    EnvSectionLabel("可直接运行", MaterialTheme.colorScheme.primary)
+                                    Spacer(Modifier.height(6.dp))
+                                    EnvItemRow(
+                                        Icons.Default.Check, MaterialTheme.colorScheme.primary,
+                                        "Python 3.13（标准库 + requests / pyyaml / beautifulsoup4 / Pillow），技能里的 Python 脚本由 AI 自动执行"
                                     )
+                                    Spacer(Modifier.height(5.dp))
+                                    EnvItemRow(
+                                        Icons.Default.Check, MaterialTheme.colorScheme.primary,
+                                        "jq、curl（AI 执行命令时可直接调用）"
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    EnvSectionLabel("无法运行 · 装前注意", MaterialTheme.colorScheme.error)
+                                    Spacer(Modifier.height(6.dp))
+                                    EnvItemRow(Icons.Default.Close, MaterialTheme.colorScheme.error, "Node.js / npm 生态")
+                                    Spacer(Modifier.height(5.dp))
+                                    EnvItemRow(Icons.Default.Close, MaterialTheme.colorScheme.error, "浏览器自动化（playwright / puppeteer / selenium）")
+                                    Spacer(Modifier.height(5.dp))
+                                    EnvItemRow(Icons.Default.Close, MaterialTheme.colorScheme.error, "Docker、本地端口服务")
+                                    Spacer(Modifier.height(5.dp))
+                                    EnvItemRow(Icons.Default.Close, MaterialTheme.colorScheme.error, "运行时 pip install（缺库的技能会提示缺什么）")
                                 }
                             }
                         }
