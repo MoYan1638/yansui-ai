@@ -94,6 +94,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -158,6 +159,7 @@ import com.kyant.shapes.Capsule
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** 会话流条目：用户气泡 / Agent 气泡 / 工具执行卡片（原型三态）/ meta 行 */
@@ -1290,6 +1292,12 @@ fun ChatScreen(
 
     // 从显示流恢复完整对话（含历史话题分隔；手机杀后台/退出重开后记录仍在）
     val listState = rememberLazyListState() // 提前声明：恢复历史后要直接跳底
+    val scope = rememberCoroutineScope()
+    // 历史搜索命中后主页列表的跳转定位：指向命中的 items 下标，对应行高亮几秒后自动消退
+    var mainJumpIdx by remember { mutableStateOf(-1) }
+    LaunchedEffect(mainJumpIdx) {
+        if (mainJumpIdx >= 0) { delay(6000); mainJumpIdx = -1 }
+    }
     val seenSize = remember { mutableStateOf(0) }
     val enterAnimIdx = remember { mutableStateListOf<Int>() } // 只给本轮新增的条目播入场动画
     LaunchedEffect(engine) {
@@ -1886,6 +1894,19 @@ fun ChatScreen(
                 }
             }
             itemsIndexed(buildDisplayRows(items)) { _, row ->
+                // 搜索命中高亮：mainJumpIdx 指向命中的 items 下标，对应行加主色淡底
+                val hitRow = when (row) {
+                    is DisplayRow.One -> row.idx == mainJumpIdx
+                    is DisplayRow.Group -> row.entries.any { it.first == mainJumpIdx }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (hitRow) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
+                            RoundedCornerShape(UiRadius.Medium)
+                        )
+                ) {
                 if (row is DisplayRow.Group) {
                     Enter(false) { ToolGroupCard(row.entries) }
                 } else {
@@ -2018,6 +2039,7 @@ fun ChatScreen(
                         }
                     }
                 }
+            }
             }
             }
             if (running) {
@@ -2626,7 +2648,21 @@ fun ChatScreen(
             historySearching = true
             delay(250) // 防抖：连续输入只在停顿后检索
             historyResults = withContext(Dispatchers.Default) {
-                engine.searchSessions(historyQuery)
+                // 当前对话（未归档）也在检索范围，命中排在最前（最新优先）
+                val q = historyQuery.trim()
+                val cur = mutableListOf<AgentEngine.SessionHit>()
+                val curInfo = AgentEngine.SessionInfo("current", "当前对话", items.count { it is ChatItem.User }, "现在")
+                for ((i, it) in items.withIndex()) {
+                    val role: String; val text: String
+                    when (it) {
+                        is ChatItem.User -> { role = "user"; text = it.text }
+                        is ChatItem.Agent -> { role = "agent"; text = it.text }
+                        else -> continue
+                    }
+                    val sn = engine.hitSnippet(text, q) ?: continue
+                    cur.add(AgentEngine.SessionHit(curInfo, i, role, sn, text))
+                }
+                cur + engine.searchSessions(historyQuery)
             }
             historySearching = false
         }
@@ -2732,7 +2768,26 @@ fun ChatScreen(
                         ) {
                             items(historyResults) { h ->
                                 Surface(
-                                    onClick = { viewingSession = h.session; viewingJumpIdx = h.msgIndex; showHistory = false },
+                                    onClick = {
+                                        showHistory = false
+                                        // 主页显示流保留了全部历史话题记录（含归档内容）：优先定位到主页当前对话里那条消息
+                                        val itemIdx = items.indexOfFirst {
+                                            (it is ChatItem.User && it.text == h.full) || (it is ChatItem.Agent && it.text == h.full)
+                                        }
+                                        if (itemIdx >= 0) {
+                                            val rowIdx = buildDisplayRows(items).indexOfFirst { row ->
+                                                when (row) {
+                                                    is DisplayRow.One -> row.idx == itemIdx
+                                                    is DisplayRow.Group -> row.entries.any { it.first == itemIdx }
+                                                }
+                                            }
+                                            mainJumpIdx = itemIdx
+                                            if (rowIdx >= 0) scope.launch { listState.animateScrollToItem(rowIdx) }
+                                        } else {
+                                            // 极端情况：显示流被清理，主页找不到原文 → 回退打开归档只读视图
+                                            viewingSession = h.session; viewingJumpIdx = h.msgIndex
+                                        }
+                                    },
                                     shape = RoundedCornerShape(UiRadius.Small),
                                     color = MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier.fillMaxWidth()

@@ -785,8 +785,24 @@ class AgentEngine(
         chatPairs(Json.parseToJsonElement(f.readTextCompat()).jsonArray)
     }.getOrDefault(emptyList())
 
-    /** 历史全文搜索单条命中：所属会话 + 消息序号（供跳转定位）+ 片段文本 */
-    data class SessionHit(val session: SessionInfo, val msgIndex: Int, val role: String, val snippet: String)
+    /** 历史全文搜索单条命中：所属会话 + 消息序号（供跳转定位）+ 片段文本 + 完整原文（跳主页列表匹配用） */
+    data class SessionHit(
+        val session: SessionInfo, val msgIndex: Int, val role: String,
+        val snippet: String, val full: String
+    )
+
+    /** 命中片段截取：以首个命中位置为中心的前后上下文，约 60 字；无命中返回 null（供 UI 与引擎共用口径） */
+    fun hitSnippet(content: String, q: String, ctxBefore: Int = 22, ctxAfter: Int = 38): String? {
+        val idx = content.lowercase().indexOf(q.lowercase())
+        if (idx < 0) return null
+        val start = maxOf(0, idx - ctxBefore)
+        val end = minOf(content.length, idx + q.length + ctxAfter)
+        return buildString {
+            if (start > 0) append("…")
+            append(content.substring(start, end).replace("\n", " "))
+            if (end < content.length) append("…")
+        }
+    }
 
     /**
      * 跨归档会话全文搜索（大小写不敏感）。
@@ -802,16 +818,8 @@ class AgentEngine(
             val msgs = sessionChat(s.id)
             for ((i, pair) in msgs.withIndex()) {
                 val (role, content) = pair
-                val idx = content.lowercase().indexOf(q.lowercase())
-                if (idx < 0) continue
-                val start = maxOf(0, idx - 22)
-                val end = minOf(content.length, idx + q.length + 38)
-                val snippet = buildString {
-                    if (start > 0) append("…")
-                    append(content.substring(start, end).replace("\n", " "))
-                    if (end < content.length) append("…")
-                }
-                out.add(SessionHit(s, i, role, snippet))
+                val snippet = hitSnippet(content, q) ?: continue
+                out.add(SessionHit(s, i, role, snippet, content))
                 if (out.size >= 60) return out
             }
         }
