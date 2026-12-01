@@ -1,7 +1,7 @@
 {
-  "version": "0.8.118",
-  "versionCode": 154,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.118/yansui-ai-0.8.118-release.apk",
-  "notes": "「运行环境」浮层底色改为与其他卡片一致的 surface 白底，并补上同款细描边，观感统一。",
+  "version": "0.8.119",
+  "versionCode": 155,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.119/yansui-ai-0.8.119-release.apk",
+  "notes": "去掉「运行环境」浮层的投影，消除白底下底边渗出的淡灰阴影线。",
   "date": "2026-12-01"
 }
