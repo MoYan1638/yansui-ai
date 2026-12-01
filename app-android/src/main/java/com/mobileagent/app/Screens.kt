@@ -124,8 +124,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -1150,6 +1157,25 @@ private fun permChips(body: String, shizukuReady: Boolean): List<Pair<String, Bo
     return out
 }
 
+/** 让浮层贴住锚点右上角下方展开：右对齐锚点右边缘，优先下方、空间不足翻上方 */
+private class TopRightPopupPosition : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val gap = 8
+        var y = anchorBounds.bottom + gap
+        if (y + popupContentSize.height > windowSize.height - gap) {
+            y = (anchorBounds.top - popupContentSize.height - gap).coerceAtLeast(gap)
+        }
+        val x = (anchorBounds.right - popupContentSize.width)
+            .coerceIn(gap, (windowSize.width - popupContentSize.width - gap).coerceAtLeast(gap))
+        return IntOffset(x, y)
+    }
+}
+
 @Composable
 fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     var skills by remember { mutableStateOf(engine.skills) }
@@ -1225,6 +1251,45 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // 详情浮层：从右上角 chip 贴着弹出（同附件抽屉的抽屉观感），点外部或再点一次收起
+                    if (showEnv) {
+                        Popup(
+                            popupPositionProvider = TopRightPopupPosition(),
+                            onDismissRequest = { showEnv = false },
+                            properties = PopupProperties(focusable = true)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(UiRadius.Medium),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                                shadowElevation = 8.dp,
+                                modifier = Modifier.width(300.dp)
+                            ) {
+                                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                    Text(
+                                        "本机运行环境",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "可直接运行：\n" +
+                                            "· Python 3.13（标准库 + requests / pyyaml / beautifulsoup4 / Pillow），技能里的 Python 脚本由 AI 自动执行\n" +
+                                            "· jq、curl（AI 执行命令时可直接调用）\n\n" +
+                                            "无法运行（装前注意）：\n" +
+                                            "· Node.js / npm 生态\n" +
+                                            "· 浏览器自动化（playwright / puppeteer / selenium）\n" +
+                                            "· Docker、本地端口服务\n" +
+                                            "· 运行时 pip install（缺库的 Python 技能会提示缺什么）",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        lineHeight = 18.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1256,29 +1321,6 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     "两万多个第三方技能，点进入浏览挑选",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        if (showEnv) {
-            Surface(
-                shape = RoundedCornerShape(UiRadius.Medium),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-            ) {
-                Text(
-                    "可直接运行：\n" +
-                        "· Python 3.13（标准库 + requests / pyyaml / beautifulsoup4 / Pillow），技能里的 Python 脚本由 AI 自动执行\n" +
-                        "· jq、curl（AI 执行命令时可直接调用）\n\n" +
-                        "无法运行（装前注意）：\n" +
-                        "· Node.js / npm 生态\n" +
-                        "· 浏览器自动化（playwright / puppeteer / selenium）\n" +
-                        "· Docker、本地端口服务\n" +
-                        "· 运行时 pip install（缺库的 Python 技能会提示缺什么）",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 18.sp
                 )
             }
         }
