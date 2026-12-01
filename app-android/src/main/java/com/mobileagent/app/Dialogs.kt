@@ -54,7 +54,7 @@ object LastTapScreen {
 fun Modifier.pressScale(onClick: () -> Unit, scale: Float = 0.975f): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) scale else 1f, tween(120), label = "press")
+    val s by animateFloatAsState(if (pressed) scale else 1f, tween(MotionDur.FAST, easing = AppEasing), label = "press")
     return this
         .graphicsLayer { scaleX = s; scaleY = s }
         .clickable(interactionSource = src, indication = null, onClick = onClick)
@@ -79,12 +79,12 @@ fun AppDialog(
     // 锚点弹出：进度 0→1 驱动 scale/alpha，缩放原点指向触发点击的位置——从哪点、从哪长出来
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+        progress.animateTo(1f, tween(MotionDur.STD, easing = AppEasing))
     }
     // 退场反向播完再真正通知调用方移除，避免弹窗"啪"地一下消失
     LaunchedEffect(closing) {
         if (closing) {
-            progress.animateTo(0f, tween(160))
+            progress.animateTo(0f, tween(MotionDur.QUICK, easing = AppEasing))
             onDismissRequest()
         }
     }

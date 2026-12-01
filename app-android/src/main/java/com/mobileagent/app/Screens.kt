@@ -164,24 +164,28 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** 方案动效规范的标准缓动曲线 */
-private val AppEasing = CubicBezierEasing(0.22f, 0.8f, 0.3f, 1f)
+/** 方案动效规范的标准缓动曲线（定义在 Motion.kt） */
 
 /** 设置页分类导航元数据：标题 + 副标题（顺序即主页入口顺序） */
-/** 列表错峰入场（M1）：alpha 0→1 + 6dp 轻微上移，按 index 延迟 40ms；只动 opacity/translationY（合成层），回主页时重播一次 */
+/** 列表错峰入场（M1）：alpha 0→1 + 6dp 轻微上移，按 index 延迟 40ms；只动 opacity/translationY（合成层）；
+ *  首播不重播（MotionPlayed 登记，切走再回来不重播）；系统「移除动画」时跳过 */
 @Composable
-private fun StaggerIn(index: Int, content: @Composable () -> Unit) {
-    val alpha = remember { Animatable(0f) }
-    val shift = remember { Animatable(1f) }
-    LaunchedEffect(Unit) {
-        val spec = tween<Float>(260, easing = AppEasing)
-        launch {
-            delay(index * 40L)
-            alpha.animateTo(1f, spec)
-        }
-        launch {
-            delay(index * 40L)
-            shift.animateTo(0f, spec)
+private fun StaggerIn(index: Int, playKey: String = "home", content: @Composable () -> Unit) {
+    val reduced = rememberReducedMotion()
+    val play = remember(reduced) { MotionPlayed.shouldPlay(playKey) && !reduced }
+    val alpha = remember { Animatable(if (play) 0f else 1f) }
+    val shift = remember { Animatable(if (play) 1f else 0f) }
+    if (play) {
+        LaunchedEffect(Unit) {
+            val spec = tween<Float>(MotionStagger.DURATION_MS, easing = AppEasing)
+            launch {
+                delay(index * MotionStagger.STEP_MS)
+                alpha.animateTo(1f, spec)
+            }
+            launch {
+                delay(index * MotionStagger.STEP_MS)
+                shift.animateTo(0f, spec)
+            }
         }
     }
     Box(Modifier.graphicsLayer {
@@ -431,13 +435,13 @@ private fun GlassNavBarFallback(tab: Int, modifier: Modifier = Modifier, onSelec
             val selected = tab == idx
             val sel by animateFloatAsState(
                 targetValue = if (selected) 1f else 0f,
-                animationSpec = tween(240, easing = AppEasing),
+                animationSpec = tween(MotionDur.STD, easing = AppEasing),
                 label = "navSel$idx"
             )
             val tint by animateColorAsState(
                 targetValue = if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = tween(220, easing = AppEasing),
+                animationSpec = tween(MotionDur.STD, easing = AppEasing),
                 label = "navTint$idx"
             )
             Box(
@@ -621,7 +625,7 @@ private fun LiquidNavBar(
                 val selected = tab == idx
                 val tint by animateColorAsState(
                     targetValue = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = tween(220, easing = AppEasing),
+                    animationSpec = tween(MotionDur.STD, easing = AppEasing),
                     label = "navTint$idx"
                 )
                 Box(
@@ -759,9 +763,9 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
         AnimatedContent(
             targetState = step,
             transitionSpec = {
-                (fadeIn(tween(220, easing = AppEasing)) +
-                 slideInHorizontally(tween(220, easing = AppEasing)) { it / 6 }) togetherWith
-                (fadeOut(tween(140)))
+                (fadeIn(tween(MotionDur.STD, easing = AppEasing)) +
+                 slideInHorizontally(tween(MotionDur.STD, easing = AppEasing)) { it / 6 }) togetherWith
+                (fadeOut(tween(MotionDur.QUICK)))
             },
             label = "onboarding"
         ) { s ->
@@ -1302,11 +1306,11 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             val envAnim = remember { Animatable(0f) }
                             LaunchedEffect(envClosing) {
                                 if (envClosing) {
-                                    envAnim.animateTo(0f, tween(120, easing = FastOutLinearInEasing))
+                                    envAnim.animateTo(0f, tween(MotionDur.FAST, easing = FastOutLinearInEasing))
                                     showEnv = false
                                     envClosing = false
                                 } else {
-                                    envAnim.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+                                    envAnim.animateTo(1f, tween(MotionDur.STD, easing = FastOutSlowInEasing))
                                 }
                             }
                             Column(
@@ -2038,12 +2042,12 @@ fun SettingsScreen(
             transitionSpec = {
                 if (targetState > initialState) {
                     // 推进滑动（M9）：详情页从右推入，主页同步左移让位——方向感=进入更深层级
-                    (slideInHorizontally(tween(300, easing = AppEasing)) { it } + fadeIn(tween(220, easing = AppEasing))) togetherWith
-                        (slideOutHorizontally(tween(300, easing = AppEasing)) { -it / 4 } + fadeOut(tween(280, easing = AppEasing)))
+                    (slideInHorizontally(tween(MotionDur.EMPH, easing = AppEasing)) { it } + fadeIn(tween(MotionDur.STD, easing = AppEasing))) togetherWith
+                        (slideOutHorizontally(tween(MotionDur.EMPH, easing = AppEasing)) { -it / 4 } + fadeOut(tween(MotionDur.EMPH, easing = AppEasing)))
                 } else {
                     // 返回：主页从左侧回位，详情页向右滑出（反向播放同参数）
-                    (slideInHorizontally(tween(300, easing = AppEasing)) { -it / 4 } + fadeIn(tween(220, easing = AppEasing))) togetherWith
-                        (slideOutHorizontally(tween(300, easing = AppEasing)) { it } + fadeOut(tween(200, easing = AppEasing)))
+                    (slideInHorizontally(tween(MotionDur.EMPH, easing = AppEasing)) { -it / 4 } + fadeIn(tween(MotionDur.STD, easing = AppEasing))) togetherWith
+                        (slideOutHorizontally(tween(MotionDur.EMPH, easing = AppEasing)) { it } + fadeOut(tween(MotionDur.STD, easing = AppEasing)))
                 }
             },
             label = "settingsSection"

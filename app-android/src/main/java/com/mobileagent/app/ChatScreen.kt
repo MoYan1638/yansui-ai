@@ -365,7 +365,7 @@ private fun Enter(animated: Boolean, content: @Composable () -> Unit) {
     }
     val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        t.animateTo(1f, tween(210, easing = FastOutSlowInEasing))
+        t.animateTo(1f, tween(MotionDur.STD, easing = AppEasing))
     }
     Box(
         modifier = Modifier.graphicsLayer {
@@ -550,7 +550,7 @@ private fun Bubble(
                 // 浮层入场：淡入 + 从气泡方向缩放弹出
                 val t = remember { Animatable(0f) }
                 LaunchedEffect(Unit) {
-                    t.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+                    t.animateTo(1f, tween(MotionDur.QUICK, easing = AppEasing))
                 }
                 Surface(
                     shape = RoundedCornerShape(UiRadius.Medium),
@@ -629,7 +629,7 @@ private fun ImagePreviewDialog(path: String, onDismiss: () -> Unit) {
         }
         // 入场淡入
         val enter = remember { Animatable(0f) }
-        LaunchedEffect(Unit) { enter.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+        LaunchedEffect(Unit) { enter.animateTo(1f, tween(MotionDur.STD, easing = AppEasing)) }
         var scale by remember(path) { mutableStateOf(1f) }
         var offset by remember(path) { mutableStateOf(Offset.Zero) }
         Box(
@@ -1070,7 +1070,7 @@ private fun ToolGroupCard(entries: List<Pair<Int, ChatItem.Tool>>) {
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         modifier = Modifier.fillMaxWidth(0.92f)
     ) {
-        Column(modifier = Modifier.animateContentSize(tween(220, easing = FastOutSlowInEasing))) {
+        Column(modifier = Modifier.animateContentSize(tween(MotionDur.STD, easing = AppEasing))) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1147,7 +1147,7 @@ private fun ToolCard(item: ChatItem.Tool) {
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth(0.92f)
     ) {
-        Column(modifier = Modifier.animateContentSize(tween(220, easing = FastOutSlowInEasing))) {
+        Column(modifier = Modifier.animateContentSize(tween(MotionDur.STD, easing = AppEasing))) {
             // 头部：状态 + 工具名 + 参数省略 + chevron
             Row(
                 modifier = Modifier
@@ -2010,8 +2010,8 @@ fun ChatScreen(
             // 待发送图片：独立胶囊，不再挤在输入框外壳里；多张缩略图横向排列，各自可删
             AnimatedVisibility(
                 visible = pendingImages.isNotEmpty(),
-                enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+                enter = fadeIn(tween(MotionDur.QUICK)) + expandVertically(tween(MotionDur.STD, easing = AppEasing)),
+                exit = fadeOut(tween(MotionDur.FAST)) + shrinkVertically(tween(MotionDur.STD, easing = AppEasing))
             ) {
                 Surface(
                     shape = RoundedCornerShape(UiRadius.Large),
@@ -2094,8 +2094,8 @@ fun ChatScreen(
             // 待发送文件附件：文件名胶囊横排，各自可删
             AnimatedVisibility(
                 visible = pendingFiles.isNotEmpty(),
-                enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+                enter = fadeIn(tween(MotionDur.QUICK)) + expandVertically(tween(MotionDur.STD, easing = AppEasing)),
+                exit = fadeOut(tween(MotionDur.FAST)) + shrinkVertically(tween(MotionDur.STD, easing = AppEasing))
             ) {
                 Surface(
                     shape = RoundedCornerShape(UiRadius.Large),
@@ -2165,8 +2165,8 @@ fun ChatScreen(
             // 之前放在玻璃胶囊内部，抽屉一开 Capsule 被撑高成一大团玻璃、把输入栏整个吞掉（真机复现）。
             AnimatedVisibility(
                 visible = attachOpen,
-                enter = fadeIn(tween(150)) + expandVertically(tween(180, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(120)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+                enter = fadeIn(tween(MotionDur.QUICK)) + expandVertically(tween(MotionDur.STD, easing = AppEasing)),
+                exit = fadeOut(tween(MotionDur.FAST)) + shrinkVertically(tween(MotionDur.STD, easing = AppEasing))
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -2243,8 +2243,8 @@ fun ChatScreen(
             quotedText?.let { lastQuote = it }
             AnimatedVisibility(
                 visible = quotedText != null,
-                enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+                enter = fadeIn(tween(MotionDur.QUICK)) + expandVertically(tween(MotionDur.STD, easing = AppEasing)),
+                exit = fadeOut(tween(MotionDur.FAST)) + shrinkVertically(tween(MotionDur.STD, easing = AppEasing))
             ) {
                 Row(
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 9.dp, bottom = 1.dp),
@@ -2272,8 +2272,8 @@ fun ChatScreen(
                     // 引用条：被引用的上文 + × 取消引用；滑入滑出动画
                     AnimatedVisibility(
                         visible = quotedText != null,
-                        enter = fadeIn(tween(150)) + expandVertically(tween(200, easing = FastOutSlowInEasing)),
-                        exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing))
+                        enter = fadeIn(tween(MotionDur.QUICK)) + expandVertically(tween(MotionDur.STD, easing = AppEasing)),
+                        exit = fadeOut(tween(MotionDur.FAST)) + shrinkVertically(tween(MotionDur.STD, easing = AppEasing))
                     ) {
                         Row(
                             modifier = Modifier
@@ -2371,23 +2371,26 @@ fun ChatScreen(
                     // 发送键：操作态→生成中→完成的连续状态过渡（M10）
                     val sendInteraction = remember { MutableInteractionSource() }
                     val sendPressed by sendInteraction.collectIsPressedAsState()
-                    val sendScale by animateFloatAsState(if (sendPressed) 0.88f else 1f, label = "sendScale")
+                    val sendScale by animateFloatAsState(
+                        if (sendPressed) 0.88f else 1f,
+                        animationSpec = tween(MotionDur.FAST, easing = AppEasing), label = "sendScale"
+                    )
                     val sendActive = !running && (input.isNotBlank() || pendingImages.isNotEmpty() || pendingFiles.isNotEmpty())
                     val sendBg by animateColorAsState(
                         targetValue = if (sendActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendBg"
+                        animationSpec = tween(MotionDur.STD, easing = AppEasing), label = "sendBg"
                     )
                     val sendFg by animateColorAsState(
                         targetValue = if (sendActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendFg"
+                        animationSpec = tween(MotionDur.STD, easing = AppEasing), label = "sendFg"
                     )
                     val sendGlow by animateFloatAsState(
                         targetValue = if (sendActive) 9f else 0f,
-                        animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendGlow"
+                        animationSpec = tween(MotionDur.STD, easing = AppEasing), label = "sendGlow"
                     )
                     val sendIconFade by animateFloatAsState(
                         targetValue = if (running) 1f else 0f,
-                        animationSpec = tween(200, easing = FastOutSlowInEasing), label = "sendIconFade"
+                        animationSpec = tween(MotionDur.STD, easing = AppEasing), label = "sendIconFade"
                     )
                     Surface(
                         onClick = {
