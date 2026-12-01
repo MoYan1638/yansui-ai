@@ -1127,9 +1127,12 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     fun effectiveEnabled(skill: Skill) =
         engine.isSkillEnabled(skill.name) && !skill.body.startsWith(GateMark)
 
-    val shown = skills.filter {
-        query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true)
-    }
+    val shown = skills
+        .filter {
+            query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true)
+        }
+        // 内置技能（love-companion 等）置顶；组内保持原顺序（sortedWith 是稳定排序）
+        .sortedWith(compareByDescending { it.name in engine.builtinSkills })
     val enabledCount = skills.count { effectiveEnabled(it) }
 
     Column(
