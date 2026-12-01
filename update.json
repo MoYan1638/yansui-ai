@@ -1,7 +1,7 @@
 {
-  "version": "0.8.103",
-  "code": 139,
-  "notes": "工具卡片不再刷屏：连续 3 个以上已结束的工具调用自动收纳成一张「工具执行 ×N」折叠组卡（显示几项失败），点开逐条查看详情；执行中/待确认的卡片保持独立展示不受影响。工具跑完后屏幕自动收纳，不再满屏都是。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.103/yansui-ai-0.8.103-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.103/yansui-ai-0.8.103-release.apk"
+  "version": "0.8.104",
+  "code": 140,
+  "notes": "布局微调：「更新与自动化」页主动任务上移、应用更新沉底；开关和按钮统一顶到卡片右侧（每周回顾开关、任务通知按钮、检查更新按钮），不再跟在文字后面；Skill 库卡片开关同样右对齐。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.104/yansui-ai-0.8.104-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.104/yansui-ai-0.8.104-release.apk"
 }
