@@ -1,7 +1,7 @@
 {
-  "version": "0.8.108",
-  "versionCode": 144,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.108/yansui-ai-0.8.108-release.apk",
-  "notes": "Skill 卡片「命令行」标签改为跟随 Shizuku 实际状态：解锁后显示绿色「命令行·就绪」。",
+  "version": "0.8.109",
+  "versionCode": 145,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.109/yansui-ai-0.8.109-release.apk",
+  "notes": "工具授权标签改为动态生成：扫描技能正文实际引用的工具，只显示该技能真正会用到的能力；没用到任何工具的显示「纯对话」。命令行标签跟随 Shizuku 解锁状态。",
   "date": "2026-12-01"
 }
