@@ -100,8 +100,8 @@ class WeeklyRecapReceiver : BroadcastReceiver() {
 }
 
 object ProactiveNotifier {
-    /** focusSection：通知点击后落到的设置页区块（-1 = 不指定，回主页） */
-    fun notify(context: Context, title: String, text: String, focusSection: Int = -1) {
+    /** focusSection：通知点击后落到的设置页区块（-1 = 不指定）；focusChat：落到会话页 */
+    fun notify(context: Context, title: String, text: String, focusSection: Int = -1, focusChat: Boolean = false) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -113,7 +113,8 @@ object ProactiveNotifier {
             )
         }
         val intent = Intent(context, MainActivity::class.java)
-        if (focusSection >= 0) intent.putExtra(MainActivity.EXTRA_FOCUS_SECTION, focusSection)
+        if (focusChat) intent.putExtra(MainActivity.EXTRA_FOCUS_CHAT, true)
+        else if (focusSection >= 0) intent.putExtra(MainActivity.EXTRA_FOCUS_SECTION, focusSection)
         val pi = PendingIntent.getActivity(
             context, 1,
             intent,

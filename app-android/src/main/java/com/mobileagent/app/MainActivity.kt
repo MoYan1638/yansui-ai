@@ -19,6 +19,13 @@ import androidx.compose.runtime.setValue
 object DeepLink {
     /** 非空 = 通知点了，AppScaffold 消费后置回 null */
     var pendingFocusSection by mutableStateOf<Int?>(null)
+    /** 点聊天回复通知：落到会话页 */
+    var pendingFocusChat by mutableStateOf(false)
+}
+
+/** 前后台状态：onResume/onPause 维护，后台完成通知靠它判断要不要推 */
+object AppState {
+    var resumed by mutableStateOf(false)
 }
 
 class MainActivity : ComponentActivity() {
@@ -28,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private fun consumeIntent(intent: Intent?) {
         val section = intent?.getIntExtra(EXTRA_FOCUS_SECTION, -1) ?: -1
         if (section >= 0) DeepLink.pendingFocusSection = section
+        if (intent?.getBooleanExtra(EXTRA_FOCUS_CHAT, false) == true) DeepLink.pendingFocusChat = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,7 +76,18 @@ class MainActivity : ComponentActivity() {
         consumeIntent(intent) // singleTop：App 在前台时点通知走这里
     }
 
+    override fun onResume() {
+        super.onResume()
+        AppState.resumed = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        AppState.resumed = false
+    }
+
     companion object {
         const val EXTRA_FOCUS_SECTION = "focus_section"
+        const val EXTRA_FOCUS_CHAT = "focus_chat"
     }
 }

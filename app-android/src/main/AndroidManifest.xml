@@ -46,6 +46,11 @@
             android:name=".AgentTaskService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- 对话轮后台保活：生成期间前台服务，结束即停 -->
+        <service
+            android:name=".ChatTurnService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <receiver android:name=".CronBootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

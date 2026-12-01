@@ -1523,11 +1523,16 @@ fun ChatScreen(
         items += ChatItem.Divider("新话题 · 上次对话已存入历史")
     }
 
-    /** 执行一轮对话（发送与重新生成共用）：engine.send + 工具卡片/收尾回调 */
+    /** 执行一轮对话（发送与重新生成共用）：engine.send + 工具卡片/收尾回调。
+     *  轮次期间挂 ChatTurnService 前台服务保活，切后台不被冻结/杀；
+     *  结束时若在后台（AppState.resumed=false）推送回复完成通知，点通知深链回会话页 */
     fun launchTurn(prompt: String, imgB64s: List<String>) {
         running = true
         var toolSeq = 0
+        val appCtx = ctxRef.applicationContext
+        ChatTurnService.begin(appCtx)
         Thread {
+            try {
             engine.send(
                 input = prompt,
                 imageBase64s = imgB64s,
@@ -1559,6 +1564,14 @@ fun ChatScreen(
                         engine.endTurn(reply) // 助手回复收尾入流
                         running = false
                         stopping = false
+                        // 后台完成通知：不在前台时推一条，点通知直接回会话页
+                        if (!AppState.resumed) {
+                            ProactiveNotifier.notify(
+                                appCtx, "● 回复完成",
+                                reply.take(200),
+                                focusChat = true
+                            )
+                        }
                     }
                 },
                 onFailed = { msg ->
@@ -1575,6 +1588,9 @@ fun ChatScreen(
                     }
                 }
             )
+            } finally {
+                ChatTurnService.end(appCtx) // 无论如何轮次收尾就撤保活（onDone/onFailed 在同线程同步回调后才到这）
+            }
         }.start()
     }
 

@@ -353,12 +353,18 @@ fun AppScaffold(engine: AgentEngine) {
     // 所以拖导航时整页跟手，反过来滑页面时导航透镜也会跟着走
     val pagerState = rememberPagerState(pageCount = { 3 })
 
-    // 通知深链（V3）：点任务/回顾通知直接落到对应设置区块，消费后置空
+    // 通知深链（V3）：点任务/回顾通知直接落到对应设置区块，点回复通知回会话页；消费后置空
     LaunchedEffect(DeepLink.pendingFocusSection) {
         DeepLink.pendingFocusSection?.let { target ->
             settingsSection = target
             navScope.launch { pagerState.scrollToPage(2) }
             DeepLink.pendingFocusSection = null
+        }
+    }
+    LaunchedEffect(DeepLink.pendingFocusChat) {
+        if (DeepLink.pendingFocusChat) {
+            DeepLink.pendingFocusChat = false
+            navScope.launch { pagerState.scrollToPage(0) }
         }
     }
 
