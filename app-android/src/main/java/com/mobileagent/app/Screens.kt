@@ -1320,7 +1320,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                         transformOrigin = TransformOrigin(1f, 0f)
                                     }
                                     // 实色卡片：与其他卡片同款 surface 白底 + outline 描边，观感统一
-                                    .shadow(12.dp, RoundedCornerShape(22.dp))
+                                    // 不加 shadow：抗锯齿边缘会在底边渗出淡灰线，白底下尤其明显，层次靠描边区分
                                     .clip(RoundedCornerShape(22.dp))
                                     .border(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
                                     .background(MaterialTheme.colorScheme.surface)
