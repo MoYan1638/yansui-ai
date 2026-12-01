@@ -1188,6 +1188,8 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             .fillMaxSize()
             .padding(horizontal = 20.dp)
     ) {
+        // 运行环境入口：收在标题行右上角的紧凑 chip，点开在下方展开详情卡
+        var showEnv by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1200,6 +1202,31 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.weight(1f))
+            Surface(
+                onClick = { showEnv = !showEnv },
+                shape = RoundedCornerShape(UiRadius.Small),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "运行环境",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         // 技能市场入口（SkillHub）：内置浏览器浏览第三方技能；复制 Prompt / 系统分享两种安装法
         Surface(
@@ -1232,47 +1259,27 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 )
             }
         }
-        // 运行环境声明：装技能前让用户先知道手机上哪些能力真的可用，避免装了跑不了的技能
-        var showEnv by remember { mutableStateOf(false) }
-        Surface(
-            onClick = { showEnv = !showEnv },
-            shape = RoundedCornerShape(UiRadius.Medium),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-        ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (showEnv) "本机运行环境" else "本机运行环境 · 点开查看",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (showEnv) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "可直接运行：\n" +
-                            "· Python 3.13（标准库 + requests / pyyaml / beautifulsoup4 / Pillow），技能里的 Python 脚本由 AI 自动执行\n" +
-                            "· jq、curl（AI 执行命令时可直接调用）\n\n" +
-                            "无法运行（装前注意）：\n" +
-                            "· Node.js / npm 生态\n" +
-                            "· 浏览器自动化（playwright / puppeteer / selenium）\n" +
-                            "· Docker、本地端口服务\n" +
-                            "· 运行时 pip install（缺库的 Python 技能会提示缺什么）",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 18.sp
-                    )
-                }
+        if (showEnv) {
+            Surface(
+                shape = RoundedCornerShape(UiRadius.Medium),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+            ) {
+                Text(
+                    "可直接运行：\n" +
+                        "· Python 3.13（标准库 + requests / pyyaml / beautifulsoup4 / Pillow），技能里的 Python 脚本由 AI 自动执行\n" +
+                        "· jq、curl（AI 执行命令时可直接调用）\n\n" +
+                        "无法运行（装前注意）：\n" +
+                        "· Node.js / npm 生态\n" +
+                        "· 浏览器自动化（playwright / puppeteer / selenium）\n" +
+                        "· Docker、本地端口服务\n" +
+                        "· 运行时 pip install（缺库的 Python 技能会提示缺什么）",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 18.sp
+                )
             }
         }
         // 安装教程入口：让新用户能自己走通「复制 Prompt」安装法
