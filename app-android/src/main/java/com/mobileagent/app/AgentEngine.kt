@@ -142,7 +142,9 @@ class AgentEngine(
     }
 
     fun refreshSkills() {
-        skills = SkillLoader.loadAll(skillsDir).map { SkillLoader.applyGate(it, root) }
+        // 同名技能去重（不同渠道重复安装会在不同目录留下同名 SKILL.md）；
+        // UI 用 name 当 LazyColumn key，重名会直接崩溃
+        skills = SkillLoader.loadAll(skillsDir).map { SkillLoader.applyGate(it, root) }.distinctBy { it.name }
     }
 
     /** 用户请求停止当前轮：置位 + 中断工作线程（进行中的 HTTP 请求会以异常中止） */
@@ -946,13 +948,26 @@ class AgentEngine(
     fun deleteSkill(name: String): Boolean {
         if (busy.get()) return false
         if (name in builtinSkills) return false // 内置随 APK 提取，删除会被启动覆盖回来；明确不可删
-        val dir = skillsDir.resolve(name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_"))
-        if (!java.nio.file.Files.exists(dir)) return false
+        val sanitized = name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_")
+        // 同名技能可能存在于多个目录（不同渠道重复安装）：凡目录名匹配或 SKILL.md 的 name 匹配的全部删掉
+        val targets = runCatching {
+            java.nio.file.Files.list(skillsDir).use { stream ->
+                stream.filter { java.nio.file.Files.isDirectory(it) }
+                    .filter {
+                        it.fileName.toString() == sanitized ||
+                            SkillLoader.parse(it)?.name == name
+                    }
+                    .collect(java.util.stream.Collectors.toList())
+            }
+        }.getOrDefault(emptyList())
+        if (targets.isEmpty()) return false
         val ok = runCatching {
             // 递归删除技能目录（含 references/ 等附加文件），从深到浅
-            java.nio.file.Files.walk(dir)
-                .sorted(java.util.Comparator.reverseOrder())
-                .forEach { java.nio.file.Files.deleteIfExists(it) }
+            targets.forEach { dir ->
+                java.nio.file.Files.walk(dir)
+                    .sorted(java.util.Comparator.reverseOrder())
+                    .forEach { java.nio.file.Files.deleteIfExists(it) }
+            }
         }.isSuccess
         if (!ok) return false
         disabledSkills.remove(name) // 开关状态一并清掉
