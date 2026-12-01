@@ -1,7 +1,7 @@
 {
-  "version": "0.8.116",
-  "versionCode": 152,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.116/yansui-ai-0.8.116-release.apk",
-  "notes": "「运行环境」浮层：新增缩放+淡入淡出动效（原点在右上角入口，展开/收起都有过渡）；材质换成与输入栏同款的液态玻璃卡片；排版重构为分区+图标条目式布局。",
+  "version": "0.8.117",
+  "versionCode": 153,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.117/yansui-ai-0.8.117-release.apk",
+  "notes": "「运行环境」浮层去掉玻璃透底，改为不透明实色卡片（保留投影与动效），小字不再被底下的内容干扰。",
   "date": "2026-12-01"
 }
