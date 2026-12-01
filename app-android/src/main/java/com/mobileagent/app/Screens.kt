@@ -180,7 +180,7 @@ private val settingsSections = listOf(
     "对话与记忆" to "新会话、清空记录、人设与记忆",
     "数据与备份" to "导出备份、从备份恢复",
     "系统与权限" to "电池白名单、Shizuku、技能更新",
-    "更新与自动化" to "应用更新、每周回顾、定时任务"
+    "更新与自动化" to "定时任务、每周回顾、应用更新"
 )
 
 // ---------- 通用小组件（原型样式还原） ----------
@@ -1413,8 +1413,8 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                // 名字占满剩余空间、过长自动换行：不再把标签/开关挤出卡片（真机复现）
-                                modifier = Modifier.weight(1f, fill = false)
+                                // 名字占满剩余宽度并自动换行：开关/标签全部顶到卡片最右侧，不再跟在文字后面
+                                modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
                             TagChip(skill.category.ifBlank { "陪伴" }, dim = true)
@@ -2555,53 +2555,6 @@ fun SettingsScreen(
                 } // section 3
 
                 if (section == 4) {
-                // 更新与自动化 · 应用更新
-                SectionLabel("应用更新", "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。")
-                SettingsCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when (appUpdState) {
-                            "checking" -> "○ 正在检查更新…"
-                            "latest" -> "● 已是最新版本（v$currentVer）"
-                            "available" -> "● 发现新版本 v${appRelease?.version}"
-                            "downloading" -> "○ 下载中 $appDlProgress%"
-                            "ready" -> "● 更新包就绪，待安装"
-                            "error" -> "× $appUpdMsg"
-                            else -> "● 当前版本 v$currentVer"
-                        },
-                        style = MonoStyle,
-                        fontSize = 12.sp,
-                        color = when {
-                            appUpdState in listOf("latest", "available", "ready") -> MaterialTheme.colorScheme.primary
-                            appUpdState == "error" -> MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    if (appUpdState in listOf("idle", "latest", "error")) {
-                        OutlinedButton(onClick = { checkAppUpdate() }, shape = RoundedCornerShape(UiRadius.Small)) {
-                            Text("检查更新")
-                        }
-                    }
-                    if (appUpdState == "available") {
-                        OutlinedButton(onClick = { showAppUpd = true }, shape = RoundedCornerShape(UiRadius.Small)) {
-                            Text("查看详情")
-                        }
-                    }
-                    if (appUpdState == "ready") {
-                        OutlinedButton(
-                            onClick = {
-                                appApkFile?.let {
-                                    AppUpdater.install(ctx, it)
-                                    if (appDlId > 0) AppUpdater.afterInstallLaunched(ctx, appDlId)
-                                }
-                            },
-                            shape = RoundedCornerShape(UiRadius.Small)
-                        ) { Text("立即安装") }
-                    }
-                }
-                }
-
                 SectionLabel("每周回顾", "开启后每周日晚自动汇总本周对话，生成一段回顾通知你，并自动保存存档。需要电池白名单配合。")
                 SettingsCard {
                 var recapOn by remember { mutableStateOf(WeeklyRecapStore.enabled(ctx)) }
@@ -2610,9 +2563,9 @@ fun SettingsScreen(
                         if (recapOn) "● 已开启 · 每周日 20:00" else "○ 未开启",
                         style = MonoStyle,
                         color = if (recapOn) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.width(12.dp))
                     Switch(checked = recapOn, onCheckedChange = {
                         WeeklyRecapStore.setEnabled(ctx, it)
                         recapOn = it
@@ -2628,9 +2581,9 @@ fun SettingsScreen(
                         style = MonoStyle,
                         fontSize = 12.sp,
                         color = if (notifGranted) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.width(12.dp))
                     if (!notifGranted && android.os.Build.VERSION.SDK_INT >= 33) {
                         OutlinedButton(
                             onClick = { notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
@@ -2696,6 +2649,53 @@ fun SettingsScreen(
                     shape = RoundedCornerShape(UiRadius.Small),
                     modifier = Modifier.padding(top = 6.dp)
                 ) { Text("＋ 添加主动任务") }
+                }
+
+                // 更新与自动化 · 应用更新（移到主动任务后面：低频操作沉底）
+                SectionLabel("应用更新", "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。")
+                SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when (appUpdState) {
+                            "checking" -> "○ 正在检查更新…"
+                            "latest" -> "● 已是最新版本（v$currentVer）"
+                            "available" -> "● 发现新版本 v${appRelease?.version}"
+                            "downloading" -> "○ 下载中 $appDlProgress%"
+                            "ready" -> "● 更新包就绪，待安装"
+                            "error" -> "× $appUpdMsg"
+                            else -> "● 当前版本 v$currentVer"
+                        },
+                        style = MonoStyle,
+                        fontSize = 12.sp,
+                        color = when {
+                            appUpdState in listOf("latest", "available", "ready") -> MaterialTheme.colorScheme.primary
+                            appUpdState == "error" -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (appUpdState in listOf("idle", "latest", "error")) {
+                        OutlinedButton(onClick = { checkAppUpdate() }, shape = RoundedCornerShape(UiRadius.Small)) {
+                            Text("检查更新")
+                        }
+                    }
+                    if (appUpdState == "available") {
+                        OutlinedButton(onClick = { showAppUpd = true }, shape = RoundedCornerShape(UiRadius.Small)) {
+                            Text("查看详情")
+                        }
+                    }
+                    if (appUpdState == "ready") {
+                        OutlinedButton(
+                            onClick = {
+                                appApkFile?.let {
+                                    AppUpdater.install(ctx, it)
+                                    if (appDlId > 0) AppUpdater.afterInstallLaunched(ctx, appDlId)
+                                }
+                            },
+                            shape = RoundedCornerShape(UiRadius.Small)
+                        ) { Text("立即安装") }
+                    }
+                }
                 }
                 } // section 4
             }

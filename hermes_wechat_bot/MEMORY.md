@@ -583,3 +583,8 @@
 - 静态 Linux aarch64 二进制在 Android 直接可跑：musl 静态（stunnel/static-curl）和 Go 静态（gojq 官方 linux_arm64）都验证通过；glibc 动态的不行。
 - jq 官方仓库没有 arm64 发布，用 itchyny/gojq（jq 兼容的 Go 实现）顶替，单文件静态 5.4MB。
 - Go Bash 的 tar 缺 xz 解码器，.tar.xz 用 Python lzma+tarfile 解。
+
+## 2026-12-01 v0.8.103 工具卡片折叠组
+- Compose LazyColumn 里做"连续同类条目折叠成组"的模式：不要在 items lambda 内部分支嵌套，先在 composable 外用纯函数 buildDisplayRows() 把数据流预计算成渲染行（sealed interface：One/Group），itemsIndexed 遍历渲染行——Group 出一张组卡、One 走原逻辑。执行中/待确认的条目打断缓冲保持独立，全部落定后自动成组。
+- remember(items) 用 mutableStateListOf 做键可行：List equals 是结构比较，元素替换（items[i] = new）会改变 equals → 触发重算。
+- 手工数大括号改 LazyColumn lambda 结构必翻车（多一层嵌套少/多一个 `}` 编译错误满天飞且报错位置错乱）。宁可把原 lambda 体抽成 @Composable 函数再包一层。
