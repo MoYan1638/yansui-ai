@@ -2648,13 +2648,18 @@ fun ChatScreen(
             historySearching = true
             delay(250) // 防抖：连续输入只在停顿后检索
             historyResults = withContext(Dispatchers.Default) {
-                // 当前对话（未归档）也在检索范围，命中排在最前（最新优先）
+                // 当前对话只算最后一条分隔线之后的消息（真正的当前话题）：
+                // 分隔线之前的旧话题虽留在显示流里，但它们已是归档会话，交给归档检索，否则重复且标签误导
                 val q = historyQuery.trim()
                 val cur = mutableListOf<AgentEngine.SessionHit>()
-                val curInfo = AgentEngine.SessionInfo("current", "当前对话", items.count { it is ChatItem.User }, "现在")
-                for ((i, it) in items.withIndex()) {
+                val topicStart = items.indexOfLast { it is ChatItem.Divider } + 1
+                val curInfo = AgentEngine.SessionInfo(
+                    "current", "当前对话",
+                    items.drop(topicStart).count { it is ChatItem.User }, "现在"
+                )
+                for (i in topicStart until items.size) {
                     val role: String; val text: String
-                    when (it) {
+                    when (val it = items[i]) {
                         is ChatItem.User -> { role = "user"; text = it.text }
                         is ChatItem.Agent -> { role = "agent"; text = it.text }
                         else -> continue
