@@ -1420,8 +1420,11 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
-                            TagChip(skill.category.ifBlank { "陪伴" }, dim = true)
-                            Spacer(Modifier.width(4.dp))
+                            // 分类标签只保留 love-companion：其余技能的 category 多为缺省的「陪伴」，没有信息量还挤宽度
+                            if (skill.name == "love-companion") {
+                                TagChip(skill.category.ifBlank { "陪伴" }, dim = true)
+                                Spacer(Modifier.width(4.dp))
+                            }
                             if (skill.name in engine.builtinSkills) {
                                 TagChip("内置", accent = true)
                             } else {
