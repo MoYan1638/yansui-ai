@@ -1,7 +1,7 @@
 {
-  "version": "0.8.106",
-  "versionCode": 142,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.106/yansui-ai-0.8.106-release.apk",
-  "notes": "Skill 库卡片简化：分类标签只保留 love-companion，其余技能不再显示分类标签。",
+  "version": "0.8.107",
+  "versionCode": 143,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.107/yansui-ai-0.8.107-release.apk",
+  "notes": "修复 Skill 库下滑闪退：同名技能去重（重复安装导致 LazyColumn key 冲突）；长按删除现在会清掉所有同名副本。",
   "date": "2026-12-01"
 }
