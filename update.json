@@ -1,7 +1,7 @@
 {
-  "version": "0.8.111",
-  "versionCode": 147,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.111/yansui-ai-0.8.111-release.apk",
-  "notes": "UI 细节清理（V1）：引导页三步口径统一；残留字符/emoji 图标全部换矢量；待发送附件胶囊与发送按钮颜色归位到主题色板。",
+  "version": "0.8.112",
+  "versionCode": 148,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.112/yansui-ai-0.8.112-release.apk",
+  "notes": "模型与接口页优化：轮数上限加减号显式着色（之前图标色太淡看起来像空白）；保存按钮整行放大、状态提示居中显示。",
   "date": "2026-12-01"
 }
