@@ -27,8 +27,13 @@ import java.nio.file.StandardCopyOption
 object SkillUpdater {
 
     const val SKILL = "love-companion"
-    private const val BASE_RAW = "https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/skills/$SKILL"
-    private const val BASE_MIRROR = "https://gh-proxy.com/https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/skills/$SKILL"
+    /** 拉取源四通道：GitHub raw 优先，失败依次切镜像/CDN；任一可用即可完成更新 */
+    private val BASES = listOf(
+        "https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/skills/$SKILL",
+        "https://gh-proxy.com/https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/skills/$SKILL",
+        "https://fastly.jsdelivr.net/gh/MoYan1638/yansui-ai@main/skills/$SKILL",
+        "https://gcore.jsdelivr.net/gh/MoYan1638/yansui-ai@main/skills/$SKILL",
+    )
 
     /** 本地标记：记录已更新到的版本与文件清单（用于清理旧版多余文件） */
     private data class LocalState(val version: String, val files: List<String>)
@@ -50,7 +55,7 @@ object SkillUpdater {
     /** 拉取云端清单并与本地比对（IO 线程调用） */
     fun check(skillsDir: Path): Status {
         val manifest = fetchManifest()
-            ?: throw IOException("更新源不可达（GitHub 与镜像均失败）")
+            ?: throw IOException("更新源不可达（GitHub/镜像/CDN 四个源均失败，请检查网络）")
         val local = localVersion(skillsDir)
         return Status(local, manifest.version, manifest.version != local)
     }
@@ -60,7 +65,7 @@ object SkillUpdater {
      * （IO 线程调用；成功后由调用方 refreshSkills() 立即生效）
      */
     fun apply(skillsDir: Path): String {
-        val manifest = fetchManifest() ?: throw IOException("更新源不可达（GitHub 与镜像均失败）")
+        val manifest = fetchManifest() ?: throw IOException("更新源不可达（GitHub/镜像/CDN 四个源均失败，请检查网络）")
         val skillDir = skillsDir.resolve(SKILL)
         val old = readLocalState(skillsDir)?.files?.toSet() ?: emptySet()
         val newFiles = manifest.files.toSet()
@@ -68,7 +73,7 @@ object SkillUpdater {
         for (rel in manifest.files) {
             if (!isSafeRel(rel)) throw IOException("清单含非法路径: $rel")
             val bust = if (rel == "SKILL.md") "?t=${System.currentTimeMillis()}" else ""
-            val bytes = download("$BASE_RAW/$rel$bust") ?: download("$BASE_MIRROR/$rel$bust")
+            val bytes = BASES.firstNotNullOfOrNull { base -> download("$base/$rel$bust") }
                 ?: throw IOException("下载失败: $rel")
             // 内容校验：SKILL.md 必须是移动端适配版，防止镜像缓存/源被换回上游原版时静默装错
             if (rel == "SKILL.md") {
@@ -109,9 +114,7 @@ object SkillUpdater {
     private fun fetchManifest(): Manifest? {
         // 带时间戳破 CDN/镜像缓存：更新源曾出现过远端已换新版、镜像仍返回旧内容的情况
         val bust = "?t=${System.currentTimeMillis()}"
-        val body = download("$BASE_RAW/update.json$bust")
-            ?: download("$BASE_MIRROR/update.json$bust")
-            ?: return null
+        val body = BASES.firstNotNullOfOrNull { download("$it/update.json$bust") } ?: return null
         return runCatching {
             val obj = Json.parseToJsonElement(String(body, Charsets.UTF_8)).jsonObject
             Manifest(
@@ -121,11 +124,11 @@ object SkillUpdater {
         }.getOrNull()
     }
 
-    /** HttpURLConnection（Android 全版本可用，不用 java.net.http）；30s 连接 / 15s 读取 */
+    /** HttpURLConnection（Android 全版本可用，不用 java.net.http）；10s 连接 / 10s 读取（四通道依次尝试，单源超时不宜长） */
     private fun download(url: String): ByteArray? = runCatching {
         val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 30_000
-        conn.readTimeout = 15_000
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
         conn.setRequestProperty("User-Agent", "yansui-app")
         try {
             if (conn.responseCode !in 200..299) return null

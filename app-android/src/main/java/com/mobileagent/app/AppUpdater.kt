@@ -13,7 +13,7 @@ import java.net.URL
 
 /**
  * 应用内检查更新（自研实现，无第三方依赖）：
- * - 更新源：仓库根目录的 update.json（raw + ghproxy 镜像双通道，与 SkillUpdater 同一套基建，国内可达）
+ * - 更新源：仓库根目录的 update.json（GitHub raw + gh-proxy 镜像 + jsDelivr CDN 四通道，任一可达即可）
  * - APK 本体：GitHub Releases 资产，下载走系统级 DownloadManager（有系统通知、断点续传、不占应用内存）
  * - 安装：下载完成后拷进应用 cache，经 FileProvider 授权交给系统安装器
  *   （首次安装需用户在系统设置里授予本应用「安装未知应用」）
@@ -22,10 +22,13 @@ object AppUpdater {
 
     data class Release(val version: String, val code: Long, val notes: String, val urls: List<String>)
 
-    private const val UPDATE_RAW =
-        "https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/update.json"
-    private const val UPDATE_MIRROR =
-        "https://gh-proxy.com/https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/update.json"
+    /** 更新源四通道：依次尝试，任一成功即可（raw 国内通常不可达，放首位只是保底官方源） */
+    private val UPDATE_SOURCES = listOf(
+        "https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/update.json",
+        "https://gh-proxy.com/https://raw.githubusercontent.com/MoYan1638/yansui-ai/main/update.json",
+        "https://fastly.jsdelivr.net/gh/MoYan1638/yansui-ai@main/update.json",
+        "https://gcore.jsdelivr.net/gh/MoYan1638/yansui-ai@main/update.json",
+    )
 
     const val PREF = "app_update"
 
@@ -47,13 +50,14 @@ object AppUpdater {
         return false
     }
 
-    /** 拉取远端 update.json（IO 线程调用）；GitHub 与镜像均失败返回 null */
+    /** 拉取远端 update.json（IO 线程调用）；所有源均失败返回 null */
     fun fetch(): Release? {
-        val body = download(UPDATE_RAW) ?: download(UPDATE_MIRROR) ?: return null
+        val body = UPDATE_SOURCES.firstNotNullOfOrNull { download(it) } ?: return null
         return runCatching {
             val obj = Json.parseToJsonElement(String(body, Charsets.UTF_8)).jsonObject
             val urls = buildList {
-                obj["apk"]?.jsonPrimitive?.content?.let { add(it) }
+                // update.json 实际写的是 url（apk 为历史兼容键名，曾因键名对不上导致检查更新永远报"源不可达"）
+                (obj["url"] ?: obj["apk"])?.jsonPrimitive?.content?.let { add(it) }
                 obj["apk_mirror"]?.jsonPrimitive?.content?.let { add(it) }
             }
             if (urls.isEmpty()) return null
@@ -217,8 +221,8 @@ object AppUpdater {
 
     private fun download(url: String): ByteArray? = runCatching {
         val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 20_000
-        conn.readTimeout = 15_000
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
         conn.setRequestProperty("User-Agent", "yansui-app")
         try {
             if (conn.responseCode !in 200..299) return null

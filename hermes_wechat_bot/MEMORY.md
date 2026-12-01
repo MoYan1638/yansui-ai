@@ -596,3 +596,7 @@
 ## 2026-12-01 v0.8.109 授权标签动态化
 - 用户点破"写死的授权标签是摆设"：改成 permChips(body) 按技能正文特征扫描（read_file/fetch_url/python/run_command/memory_ 等 regex 命中才显示，全未命中显示「纯对话」）。命令行标签文字随 Shizuku granted() 动态变化。
 - **替换一段带尾随闭括号的代码块时最容易弄丢结尾的 `}`**：old_string 吞掉了 N 个闭括号，new_string 忘记补回，编译错误却报在几百行外（"local function"/"Expecting '}' at EOF"）。对策：改完立刻 `git diff` 数括号，或用 python 脚本按行算 brace depth 验证每个顶层 fun 收口在 depth 0。
+
+## v0.8.112 (2026-12-01)
+- **OutlinedButton 里 Icon 不写 tint 会"隐形"**：默认内容色在浅色主题下与边框几乎同色，40dp 方块看着像空白（用户以为没有加减号）。修复：Icon 显式 `tint = colorScheme.primary`（disabled 时降为 onSurfaceVariant 低透明度）。
+- **Claw Bash 会话 cwd 会漂移/重置**，且裸 `cd xxx && cmd` 前缀可能被剥离导致命令在错误目录执行（表现为 No such file or directory）。稳妥做法：命令内全部用绝对路径，git 用 `git -C <repo>`。

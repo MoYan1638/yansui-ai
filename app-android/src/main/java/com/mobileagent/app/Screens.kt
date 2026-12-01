@@ -1759,7 +1759,7 @@ fun SettingsScreen(
             val rel = runCatching { AppUpdater.fetch() }.getOrNull()
             when {
                 rel == null -> {
-                    appUpdMsg = "更新源不可达（GitHub 与镜像均失败）"
+                    appUpdMsg = "更新源不可达（GitHub/镜像/CDN 四个源均失败，请检查网络）"
                     appUpdState = "error"
                 }
                 AppUpdater.isNewer(rel.version, currentVer) -> {

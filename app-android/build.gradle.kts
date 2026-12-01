@@ -12,8 +12,8 @@ android {
         applicationId = "com.yansui.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 148
-        versionName = "0.8.112"
+        versionCode = 149
+        versionName = "0.8.113"
     }
 
     defaultConfig {
