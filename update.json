@@ -1,7 +1,7 @@
 {
-  "version": "0.8.120",
-  "versionCode": 156,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.120/yansui-ai-0.8.120-release.apk",
-  "notes": "「运行环境」浮层描边加强为 1dp 实色，浮层边界清晰。",
+  "version": "0.8.121",
+  "versionCode": 157,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.121/yansui-ai-0.8.121-release.apk",
+  "notes": "「运行环境」浮层描边取中间值，边界可辨但不生硬。",
   "date": "2026-12-01"
 }
