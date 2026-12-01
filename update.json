@@ -1,7 +1,7 @@
 {
-  "version": "0.8.119",
-  "versionCode": 155,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.119/yansui-ai-0.8.119-release.apk",
-  "notes": "去掉「运行环境」浮层的投影，消除白底下底边渗出的淡灰阴影线。",
+  "version": "0.8.120",
+  "versionCode": 156,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.120/yansui-ai-0.8.120-release.apk",
+  "notes": "「运行环境」浮层描边加强为 1dp 实色，浮层边界清晰。",
   "date": "2026-12-01"
 }

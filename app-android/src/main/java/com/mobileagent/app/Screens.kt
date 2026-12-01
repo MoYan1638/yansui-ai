@@ -1322,7 +1322,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                     // 实色卡片：与其他卡片同款 surface 白底 + outline 描边，观感统一
                                     // 不加 shadow：抗锯齿边缘会在底边渗出淡灰线，白底下尤其明显，层次靠描边区分
                                     .clip(RoundedCornerShape(22.dp))
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(22.dp))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                             ) {
                                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
