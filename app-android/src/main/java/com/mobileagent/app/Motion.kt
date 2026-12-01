@@ -2,9 +2,26 @@ package com.mobileagent.app
 
 import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+
+/**
+ * 浮层层级栈（10 种交互 ④⑧）：任意弹窗/抽屉打开即 enter、关闭即 exit。
+ * - 根布局读 depth>0 → 底层页面轻微缩小退后（④ 背景退后）
+ * - 抽屉读 depth>=2 → 自身后退、缩小、变暗（⑧ 嵌套抽屉）
+ */
+object OverlayStack {
+    var depth by mutableIntStateOf(0)
+        private set
+    fun enter() { depth++ }
+    fun exit() { if (depth > 0) depth-- }
+}
 
 /**
  * 全局动效令牌（UI 方案 V2）：
@@ -23,6 +40,15 @@ object MotionDur {
     const val STD = 220
     const val EMPH = 280
 }
+
+/**
+ * 弹窗/浮层弹性弹簧（5 种弹窗语言统一用）：
+ * - 入场 OverlaySpring：低阻尼轻微回弹（pop 一下），用于 Modal 弹出、Banner 下滑、Popover 放大、Sheet 上滑
+ * - 退场 ExitSpring：临界阻尼无过冲，避免关闭时反弹显得拖沓
+ * reduced-motion 时调用方用 tween(0) 跳过即可。
+ */
+val OverlaySpring = spring<Float>(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
+val ExitSpring = spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
 
 /** 错峰入场延迟步长与单条时长 */
 object MotionStagger {

@@ -8,12 +8,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 
 /** 通知深链（V3）：点「主动任务/每周回顾」通知直接落到设置页的对应区块，而不是干巴巴回到主页 */
 object DeepLink {
@@ -64,7 +68,40 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) {
-                    if (configured) AppScaffold(engine) else OnboardingScreen(engine) { configured = true }
+                    // ④ 背景退后：任意浮层打开时底层页面轻微缩小 + 模糊，营造"退到后方"的层级感
+                    // 模糊直接作用在底层页面自身（renderEffect），不用 Dialog 窗口的 FLAG_BLUR_BEHIND——
+                    // 后者在拖动抽屉时每帧 invalidate 窗口，模糊合成跟不上会把底层渲染成空块，还卡。
+                    // renderEffect 只随 backOff 变化（开/关那一刻算一次），拖动面板时不重算。
+                    val backOff by animateFloatAsState(
+                        targetValue = if (OverlayStack.depth > 0) 1f else 0f,
+                        animationSpec = androidx.compose.animation.core.spring(
+                            dampingRatio = 0.86f,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium
+                        ),
+                        label = "backdrop"
+                    )
+                    val blurEnabled = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && backOff > 0.01f
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val s = 1f - 0.035f * backOff
+                                scaleX = s
+                                scaleY = s
+                                if (blurEnabled) {
+                                    val radius = 8f * backOff
+                                    renderEffect = androidx.compose.ui.graphics.BlurEffect(radius, radius)
+                                }
+                            }
+                    ) {
+                        if (configured) AppScaffold(engine) else OnboardingScreen(engine) { configured = true }
+                    }
+                    // 底部上浮通知 Banner：贴底部导航栏上方、浮在最上层
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.BottomCenter)
+                            .fillMaxWidth()
+                    ) { BannerHost() }
                     if (showSplash) SplashOverlay(onFinished = { showSplash = false })
                 }
             }

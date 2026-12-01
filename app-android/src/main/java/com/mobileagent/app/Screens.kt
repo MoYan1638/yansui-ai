@@ -15,6 +15,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -59,6 +60,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -83,6 +88,8 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -114,8 +121,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
@@ -126,9 +136,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -199,8 +211,9 @@ private val settingsSections = listOf(
     "模型与接口" to "供应商、API Key、接口地址",
     "对话与记忆" to "新会话、清空记录、人设与记忆",
     "数据与备份" to "导出备份、从备份恢复",
-    "系统与权限" to "电池白名单、Shizuku、技能更新",
-    "更新与自动化" to "定时任务、每周回顾、应用更新"
+    "系统与权限" to "电池白名单、Shizuku 命令行",
+    "自动化" to "定时任务、每周回顾",
+    "软件更新" to "应用更新、技能更新"
 )
 
 // ---------- 通用小组件（原型样式还原） ----------
@@ -244,7 +257,7 @@ private fun SectionLabel(text: String, help: String? = null) {
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = { showHelp = false }) { Text("知道了") }
+                        DialogPrimary("知道了") { showHelp = false }
                     }
                 )
             }
@@ -252,22 +265,16 @@ private fun SectionLabel(text: String, help: String? = null) {
     }
 }
 
-/** 设置页分区卡片：每个板块独立描边，不再一整片文字堆在一起 */
+/** 设置页分区卡片：玻璃拟态主材质——半透明渐变 + 棱边高光，靠材质分层不靠描边线框 */
 @Composable
 private fun SettingsCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(UiRadius.Large),
-        color = MaterialTheme.colorScheme.surface,
-        // 去硬描边：比背景更亮的 surface 层 + 极淡描边勾边，靠色差浮起而非一圈线框
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = Modifier.padding(16.dp),
-            content = content
-        )
-    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassPanel(RoundedCornerShape(UiRadius.Large))
+            .padding(16.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -277,17 +284,18 @@ private fun TagChip(text: String, dim: Boolean = false, accent: Boolean = false)
         dim -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
     }
+    // 凹陷铭牌感（新拟态辅助）：技术标签像刻进面板里
     Box(
         modifier = Modifier
-            .border(0.5.dp, color.copy(alpha = if (dim) 0.35f else 0.30f), RoundedCornerShape(UiRadius.Small))
-            .padding(horizontal = 6.dp, vertical = 1.dp)
+            .neuInset(RoundedCornerShape(UiRadius.Small))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(text, style = MonoStyle, fontSize = 12.sp, color = color)
     }
 }
 
 @Composable
-private fun Field(
+fun Field(
     label: String,
     value: String,
     onChange: (String) -> Unit,
@@ -305,25 +313,44 @@ private fun Field(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp)
         )
-        OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
-            singleLine = singleLine,
-            visualTransformation = if (masked && !reveal) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-            trailingIcon = if (masked) {
-                {
-                    TextButton(onClick = { reveal = !reveal }) {
-                        Text(if (reveal) "隐藏" else "显示", fontSize = 12.sp)
-                    }
-                }
-            } else null,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(UiRadius.Small),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+        // 新拟态凹陷输入框：内容"嵌"进面板，聚焦时描边亮起强调色
+        var focused by remember { mutableStateOf(false) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .neuInset(RoundedCornerShape(UiRadius.Medium))
+                .border(
+                    1.dp,
+                    if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                    else androidx.compose.ui.graphics.Color.Transparent,
+                    RoundedCornerShape(UiRadius.Medium)
+                )
+                .defaultMinSize(minHeight = 50.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = singleLine,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                visualTransformation = if (masked && !reveal) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 13.dp)
+                    .onFocusChanged { focused = it.isFocused }
             )
-        )
+            if (masked) {
+                Text(
+                    if (reveal) "隐藏" else "显示",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clickable { reveal = !reveal }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
         if (hint != null) {
             Text(
                 hint,
@@ -1006,23 +1033,27 @@ private fun ApiGuideDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("API Key · 开通教程") },
         text = {
-            Text(
-                "Agent 需要「OpenAI 兼容」的模型 API（跑在云端，手机零负担）。选一家平台建 Key，回来填入即可；已有任意兼容接口的，直接填自定义。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
-            // 高度封顶（屏幕高 55%）：教程内容很长，不封顶会把 Dialog 窗口撑出屏幕，
-            // 弹出时窗口先错位到右下角再回正（"卡一下再上来"）；封顶后窗口正常居中，列表内部滚动
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
-            ) {
-                apiGuides.forEach { g -> item { ApiProviderCard(g) } }
-                item { CustomApiCard() }
+            // AppDialog 的正文槽是 Box（子组件叠放），必须用 Column 竖排，
+            // 否则介绍文字和平台列表重叠、文字从卡片缝隙里漏出来
+            Column {
+                Text(
+                    "Agent 需要「OpenAI 兼容」的模型 API（跑在云端，手机零负担）。选一家平台建 Key，回来填入即可；已有任意兼容接口的，直接填自定义。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                // 高度封顶（屏幕高 55%）：教程内容很长，不封顶会把 Dialog 窗口撑出屏幕，
+                // 弹出时窗口先错位到右下角再回正（"卡一下再上来"）；封顶后窗口正常居中，列表内部滚动
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+                ) {
+                    apiGuides.forEach { g -> item { ApiProviderCard(g) } }
+                    item { CustomApiCard() }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } }
+        confirmButton = { DialogPrimary("关闭") { onDismiss() } }
     )
 }
 
@@ -1188,6 +1219,12 @@ private fun permChips(body: String, shizukuReady: Boolean): List<Pair<String, Bo
     return out
 }
 
+/** 运行环境 Popover 的锚点中心（窗口坐标），由 chip 的 onGloballyPositioned 写入，浮层据此算缩放原点 */
+object PopoverAnchor {
+    var centerX by mutableStateOf(0f)
+    var centerY by mutableStateOf(0f)
+}
+
 /** 让浮层贴住锚点右上角下方展开：右对齐锚点右边缘，优先下方、空间不足翻上方 */
 private class TopRightPopupPosition : PopupPositionProvider {
     override fun calculatePosition(
@@ -1315,7 +1352,12 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 },
                 shape = RoundedCornerShape(UiRadius.Small),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier.onGloballyPositioned { c ->
+                    val b = c.boundsInWindow()
+                    PopoverAnchor.centerX = b.left + b.width / 2f
+                    PopoverAnchor.centerY = b.top + b.height / 2f
+                }
             ) {
                 Row(
                     Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1333,32 +1375,50 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    // 详情浮层：从右上角 chip 贴着弹出，玻璃材质 + 缩放淡入淡出（原点在右上角，指向来源的展开感）
+                    // 详情浮层（弹窗语言 ④ Popover）：以触发 chip 为共享元素锚点，从按钮位置放大长出、关闭缩回按钮
                     if (showEnv) {
+                        val envReduce = rememberReducedMotion()
                         Popup(
                             popupPositionProvider = TopRightPopupPosition(),
                             onDismissRequest = { envClosing = true },
                             properties = PopupProperties(focusable = true)
                         ) {
                             val envAnim = remember { Animatable(0f) }
+                            // 浮层在窗口中的位置 + 自身尺寸；用来把锚点中心换算成浮层内的缩放原点
+                            var popLeft by remember { mutableStateOf(0f) }
+                            var popTop by remember { mutableStateOf(0f) }
+                            var popW by remember { mutableStateOf(1f) }
+                            var popH by remember { mutableStateOf(1f) }
                             LaunchedEffect(envClosing) {
                                 if (envClosing) {
-                                    envAnim.animateTo(0f, tween(MotionDur.FAST, easing = FastOutLinearInEasing))
+                                    if (envReduce) envAnim.snapTo(0f)
+                                    else envAnim.animateTo(0f, ExitSpring)
                                     showEnv = false
                                     envClosing = false
                                 } else {
-                                    envAnim.animateTo(1f, tween(MotionDur.STD, easing = FastOutSlowInEasing))
+                                    if (envReduce) envAnim.snapTo(1f)
+                                    else envAnim.animateTo(1f, OverlaySpring)
                                 }
                             }
                             Column(
                                 modifier = Modifier
                                     .width(300.dp)
+                                    .onGloballyPositioned { c ->
+                                        val b = c.boundsInWindow()
+                                        popLeft = b.left
+                                        popTop = b.top
+                                        popW = b.width.coerceAtLeast(1f)
+                                        popH = b.height.coerceAtLeast(1f)
+                                    }
                                     .graphicsLayer {
-                                        alpha = envAnim.value
-                                        val t = 0.9f + 0.1f * envAnim.value
+                                        // 缩放原点指向触发按钮中心 → 视觉上"从按钮长出来/缩回去"
+                                        val ox = ((PopoverAnchor.centerX - popLeft) / popW).coerceIn(0f, 1f)
+                                        val oy = ((PopoverAnchor.centerY - popTop) / popH).coerceIn(0f, 1f)
+                                        transformOrigin = TransformOrigin(ox, oy)
+                                        alpha = envAnim.value.coerceIn(0f, 1f)
+                                        val t = 0.82f + 0.18f * envAnim.value
                                         scaleX = t
                                         scaleY = t
-                                        transformOrigin = TransformOrigin(1f, 0f)
                                     }
                                     // 实色卡片：与其他卡片同款 surface 白底 + outline 描边，观感统一
                                     // 不加 shadow：抗锯齿边缘会在底边渗出淡灰线，白底下尤其明显，层次靠描边区分
@@ -1560,15 +1620,15 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showTutor = false }) { Text("知道了") }
+                    DialogPrimary("知道了") { showTutor = false }
                 }
             )
         }
-        // 搜索框
-        Surface(
-            shape = RoundedCornerShape(UiRadius.Medium),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        // 搜索框：新拟态凹陷，输入内容"嵌"进面板
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .neuInset(RoundedCornerShape(UiRadius.Medium))
         ) {
             BasicTextField(
                 value = query,
@@ -1593,19 +1653,28 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 }
             )
         }
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp + bottomInset)
+        // 搜索框与渐隐幕布之间留一段干净的底色间隔：渐隐在间隔下方才开始，
+        // 滚动时内容在贴近搜索框之前就完全消失，不会贴到搜索栏边上。
+        Spacer(Modifier.height(10.dp))
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
         ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(top = 20.dp, bottom = 12.dp + bottomInset)
+            ) {
             items(shown, key = { it.name }) { skill ->
                 val gated = skill.body.startsWith(GateMark)
                 val switched = version >= 0 && engine.isSkillEnabled(skill.name) && !gated
-                Surface(
-                    shape = RoundedCornerShape(UiRadius.Medium),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassPanel(RoundedCornerShape(UiRadius.Medium))
                 ) {
                     Column(
                         Modifier
@@ -1616,9 +1685,7 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 indication = null,
                                 onLongClick = {
                                     if (skill.name in engine.builtinSkills) {
-                                        android.widget.Toast.makeText(
-                                            skCtx, "内置技能不可删除，如不需要在卡片上关闭开关即可", android.widget.Toast.LENGTH_SHORT
-                                        ).show()
+                                        AppBanner.show("内置技能不可删除，如不需要在卡片上关闭开关即可")
                                     } else {
                                         deleteSkillTarget = skill
                                     }
@@ -1662,12 +1729,8 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                             )
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            skill.description.ifBlank { "（无描述）" },
-                            style = MaterialTheme.typography.bodySmall,
-                            lineHeight = 19.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        // 描述默认折叠 3 行：底部渐隐 + 右侧小箭头展开全文（部分技能描述极长，整段铺开会淹没卡片）
+                        SkillDescription(skill.name, skill.description)
                         Spacer(Modifier.height(10.dp))
                         // 授权 chips 用 FlowRow：窄屏放不下自动换行，不再横向溢出
                         androidx.compose.foundation.layout.FlowRow(
@@ -1685,10 +1748,40 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                                 TagChip(label, accent = on, dim = !on)
                             }
                         } // FlowRow
-                    } // Column（卡片内容）
+                } // Column（卡片内容）
                 } // Surface
             } // items
-        } // LazyColumn
+            } // LazyColumn
+
+            // 渐隐幕布：按幕布在整屏中的实际位置，从页面底色渐变（浅色 ECEEE8→E4E6DF /
+            // 深色 0E1115→0A0C0F）插值出本处底色。固定取顶端色会与本处底色差 2~3 级，
+            // 大面积纯色上就是一条隐约的直线；按位置取色后幕布顶边与背景完全同色，无接缝。
+            val darkNow = isSystemInDarkTheme()
+            val bgTop = if (darkNow) Color(0xFF0E1115) else Color(0xFFECEEE8)
+            val bgBottom = if (darkNow) Color(0xFF0A0C0F) else Color(0xFFE4E6DF)
+            val screenH = with(LocalDensity.current) {
+                LocalConfiguration.current.screenHeightDp.dp.toPx()
+            }
+            var curtainY by remember { mutableFloatStateOf(0f) }
+            val curtainBase = lerp(bgTop, bgBottom, (curtainY / screenH).coerceIn(0f, 1f))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .align(Alignment.TopCenter)
+                    .onGloballyPositioned { curtainY = it.positionInRoot().y }
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to curtainBase,
+                                0.4f to curtainBase.copy(alpha = 0.72f),
+                                0.75f to curtainBase.copy(alpha = 0.3f),
+                                1f to curtainBase.copy(alpha = 0f)
+                            )
+                        )
+                    }
+            )
+        } // 渐隐容器 Box
     } // 页面根 Column
 
     // 合规确认弹窗（闸门启用唯一入口）
@@ -1700,15 +1793,15 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                 Text("启用「${skill.name}」前需确认：我已年满 18 周岁。\n\n该技能包含拟人化陪伴内容，依据《人工智能拟人化互动服务管理暂行办法》需要完成成年确认后才会注入人设。")
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogPrimary("我已满 18 周岁，启用") {
                     engine.enableGatedSkill(skill.name) // 写 gate 确认字段
                     engine.setSkillEnabled(skill.name, true) // 开关联动打开
                     version++
                     confirmSkill = null
-                }) { Text("我已满 18 周岁，启用") }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { confirmSkill = null }) { Text("取消") }
+                DialogGhost("取消") { confirmSkill = null }
             }
         )
     }
@@ -1716,27 +1809,100 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
     // 删除技能确认（长按卡片触发；内置技能在引擎侧拒绝，不进这个弹窗）
     deleteSkillTarget?.let { skill ->
         AppDialog(
+            glass = true,
             onDismissRequest = { deleteSkillTarget = null },
             title = { Text("删除技能") },
             text = {
                 Text("删除「${skill.name}」？技能目录（含附加文件）会被一并移除，此操作不可恢复。\n\n长按技能卡片随时可以再调出这个弹窗。")
             },
             confirmButton = {
-                TextButton(onClick = {
-                    engine.deleteSkill(skill.name)
+                DialogPrimary("删除", danger = true) {
+                    val ok = engine.deleteSkill(skill.name)
                     version++
                     deleteSkillTarget = null
-                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                    // 删除无论成败都给反馈：成功列表会少一张卡，但用户常在列表底部操作，
+                    // 卡片消失的位置未必在视野里，没有提示就像"点了没反应"
+                    AppBanner.show(
+                        if (ok) "已删除「${skill.name}」"
+                        else "删除失败：任务执行中不可删除，或技能目录已不存在"
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { deleteSkillTarget = null }) { Text("取消") }
+                DialogGhost("取消") { deleteSkillTarget = null }
             }
         )
     }
 }
 
-// ---------- 设置页（原型 settings.html：接入方式 / 供应商 / 字段卡 / 参数） ----------
+/**
+ * 技能描述：默认折叠 3 行，底部做渐隐、右侧一个小箭头，点箭头展开全文 / 再点收起。
+ *
+ * 渐隐用「离屏层 + DstIn 蒙版」把文字本身擦淡，而不是往卡片上盖一块颜色——
+ * 卡片是玻璃底，盖色块会露出一条色带；蒙版淡出后文字自然融进卡片底色。
+ * 是否溢出用 onTextLayout 的 hasVisualOverflow 判定，短描述不会白给一个箭头。
+ */
+@Composable
+private fun SkillDescription(name: String, description: String) {
+    val full = description.ifBlank { "（无描述）" }
+    var expanded by remember(name) { mutableStateOf(false) }
+    var overflowing by remember(name) { mutableStateOf(false) }
 
+    Row(verticalAlignment = Alignment.Bottom) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (!expanded && overflowing) Modifier
+                        .graphicsLayer {
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            val fade = 20.dp.toPx()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to Color.Black,
+                                    1f to Color.Transparent
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade),
+                                size = androidx.compose.ui.geometry.Size(size.width, fade),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                            )
+                        }
+                    else Modifier
+                )
+        ) {
+            Text(
+                full,
+                style = MaterialTheme.typography.bodySmall,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Clip,
+                onTextLayout = { r -> if (!expanded) overflowing = r.hasVisualOverflow }
+            )
+        }
+        if (overflowing) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .clickable { expanded = !expanded },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "收起" else "展开全文",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+// ---------- 设置页（原型 settings.html：接入方式 / 供应商 / 字段卡 / 参数） ----------
 /** 人设/记忆 编辑弹层（WorkBuddy 式：多行文本直接改，保存即生效） */
 @Composable
 private fun PersonaMemoryDialog(
@@ -1758,9 +1924,11 @@ private fun PersonaMemoryDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(UiRadius.Small),
-                    color = MaterialTheme.colorScheme.surfaceVariant
+                // 新拟态凹陷编辑区：内容"嵌"进弹窗面板
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .neuInset(RoundedCornerShape(UiRadius.Medium))
                 ) {
                     BasicTextField(
                         value = text,
@@ -1768,14 +1936,15 @@ private fun PersonaMemoryDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 180.dp, max = 340.dp)
-                            .padding(10.dp),
+                            .padding(14.dp),
                         textStyle = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = 20.sp
-                        )
+                            lineHeight = 21.sp
+                        ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary)
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "${text.length} 字",
                     style = MonoStyle,
@@ -1787,10 +1956,16 @@ private fun PersonaMemoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text); onDismiss() }) { Text("保存") }
+            // ⑩ 成功态：保存后按钮收成圆、绘制对勾、收起为「已保存」Banner，再关闭弹窗
+            SuccessConfirm(
+                label = "保存",
+                successText = "已保存",
+                onConfirm = { onSave(text); true },
+                onDone = onDismiss
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            DialogGhost("取消") { onDismiss() }
         }
     )
 }
@@ -2112,13 +2287,10 @@ fun SettingsScreen(
                 // 主页：顶部应用介绍卡（弱化样式，不抢分类焦点）
                 item {
                     StaggerIn(index = 0) {
-                    Surface(
-                        shape = RoundedCornerShape(UiRadius.Large),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                        shadowElevation = 2.dp,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .glassPanel(RoundedCornerShape(UiRadius.Large))
                             .pressScale(onClick = { showAbout = true })
                     ) {
                         Row(
@@ -2152,7 +2324,8 @@ fun SettingsScreen(
                                 )
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    "言赴岁安 · 让AI常伴 · v$currentVer",
+                                    // 版本号只在「关于」面板和软件更新页展示，主页卡片不再重复
+                                    "言赴岁安 · 让AI常伴",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2169,13 +2342,10 @@ fun SettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         settingsSections.forEachIndexed { idx, (title, sub) ->
                             StaggerIn(index = idx + 1) {
-                            Surface(
-                                shape = RoundedCornerShape(UiRadius.Large),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                                shadowElevation = 2.dp,
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .glassPanel(RoundedCornerShape(UiRadius.Large))
                                     .pressScale(onClick = { onSectionChange(idx) })
                             ) {
                                 Row(
@@ -2294,43 +2464,6 @@ fun SettingsScreen(
                         Field("API KEY", apiKey, { apiKey = it; savedTip = false }, singleLine = true,
                             masked = true,
                             hint = "按厂商独立加密保存；本地模型等不需要密钥的接口可留空")
-                        Spacer(Modifier.height(10.dp))
-                        Text("轮数上限", style = MonoStyle, fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // 图标显式着色：OutlinedButton 默认内容色偏淡，视觉上像空白方块
-                            OutlinedButton(
-                                onClick = { maxRounds = (maxRounds - 5).coerceIn(16, 60); savedTip = false },
-                                enabled = maxRounds > 16,
-                                shape = RoundedCornerShape(UiRadius.Small),
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(Icons.Default.Remove, contentDescription = "减少轮数",
-                                    modifier = Modifier.size(22.dp),
-                                    tint = if (maxRounds > 16) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Text("$maxRounds 轮", style = MonoStyle, fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.widthIn(min = 72.dp))
-                            Spacer(Modifier.width(14.dp))
-                            OutlinedButton(
-                                onClick = { maxRounds = (maxRounds + 5).coerceIn(16, 60); savedTip = false },
-                                enabled = maxRounds < 60,
-                                shape = RoundedCornerShape(UiRadius.Small),
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "增加轮数",
-                                    modifier = Modifier.size(22.dp),
-                                    tint = if (maxRounds < 60) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
-                            }
-                        }
-                        Text("工具循环最多跑这么多轮，复杂任务可调高；轮数越多耗时与 token 消耗越大",
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp))
                     }
                 }
 
@@ -2399,6 +2532,7 @@ fun SettingsScreen(
                 }
                 if (confirmClearMemory) {
                     AppDialog(
+                        glass = true,
                         onDismissRequest = { confirmClearMemory = false },
                         title = { Text("清空长期记忆？") },
                         text = {
@@ -2409,18 +2543,19 @@ fun SettingsScreen(
                             )
                         },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DialogPrimary("确认清空", danger = true) {
                                 engine.clearMemory(); confirmClearMemory = false
-                            }) { Text("确认清空", color = MaterialTheme.colorScheme.error) }
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { confirmClearMemory = false }) { Text("取消") }
+                            DialogGhost("取消") { confirmClearMemory = false }
                         }
                     )
                 }
                 if (confirmClearChats) {
                     // 第一级警告：明确列出会删什么
                     AppDialog(
+                        glass = true,
                         onDismissRequest = { confirmClearChats = false },
                         title = { Text("清空全部对话？") },
                         text = {
@@ -2431,20 +2566,21 @@ fun SettingsScreen(
                             )
                         },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DialogPrimary("继续", danger = true) {
                                 confirmClearChats = false
                                 clearAck = false
                                 confirmClearChats2 = true
-                            }) { Text("继续", color = MaterialTheme.colorScheme.error) }
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { confirmClearChats = false }) { Text("取消") }
+                            DialogGhost("取消") { confirmClearChats = false }
                         }
                     )
                 }
                 if (confirmClearChats2) {
                     // 第二级警告：不可逆 + 必须勾选知晓才能执行
                     AppDialog(
+                        glass = true,
                         onDismissRequest = { confirmClearChats2 = false },
                         title = { Text("最后确认 · 不可逆操作") },
                         text = {
@@ -2472,16 +2608,13 @@ fun SettingsScreen(
                             }
                         },
                         confirmButton = {
-                            TextButton(
-                                onClick = {
+                            DialogPrimary("永久删除", danger = true, enabled = clearAck) {
                                     engine.clearAllChats()
                                     confirmClearChats2 = false
-                                },
-                                enabled = clearAck
-                            ) { Text("永久删除", color = if (clearAck) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
                         },
                         dismissButton = {
-                            TextButton(onClick = { confirmClearChats2 = false }) { Text("取消") }
+                            DialogGhost("取消") { confirmClearChats2 = false }
                         }
                     )
                 }
@@ -2490,6 +2623,60 @@ fun SettingsScreen(
                     "新会话存档当前对话并开新上下文（记录不丢，会话页「历史」可回看）；长期记忆是 Agent 跨会话保存的笔记",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                }
+
+                // 工具轮数：全局设置（区别于本分组内按厂商独立的接口配置），挪到这里点加减即时生效
+                SectionLabel("工具轮数", "Agent 单次任务最多连续调用工具的轮数。对所有模型/供应商统一生效，点加减立即保存。")
+                SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // contentPadding 清零：OutlinedButton 默认左右各 24dp 内边距，44dp 方形按钮里内容区被挤成 0 宽，图标整个被挤没了
+                    fun adjustRounds(delta: Int) {
+                        val nv = (maxRounds + delta).coerceIn(16, 60)
+                        maxRounds = nv
+                        // 立即落盘：按已保存的接口配置存，不带上模型卡片里尚未按「保存」的草稿
+                        engine.saveConfig(
+                            engine.config?.baseUrl ?: baseUrl,
+                            engine.config?.apiKey ?: apiKey,
+                            engine.config?.model ?: model,
+                            nv
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { adjustRounds(-5) },
+                        enabled = maxRounds > 16,
+                        shape = RoundedCornerShape(UiRadius.Small),
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(Icons.Default.Remove, contentDescription = "减少轮数",
+                            modifier = Modifier.size(22.dp),
+                            tint = if (maxRounds > 16) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text("$maxRounds 轮", style = MonoStyle, fontSize = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(14.dp))
+                    OutlinedButton(
+                        onClick = { adjustRounds(5) },
+                        enabled = maxRounds < 60,
+                        shape = RoundedCornerShape(UiRadius.Small),
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "增加轮数",
+                            modifier = Modifier.size(22.dp),
+                            tint = if (maxRounds < 60) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "轮数越多复杂任务跑得越深，但耗时与 token 消耗也越大；16-60 之间可调，步进 5",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 }
 
@@ -2522,6 +2709,7 @@ fun SettingsScreen(
                 }
                 if (confirmRestore) {
                     AppDialog(
+                        glass = true,
                         onDismissRequest = { confirmRestore = false },
                         title = { Text("从备份恢复？") },
                         text = {
@@ -2532,13 +2720,13 @@ fun SettingsScreen(
                             )
                         },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DialogPrimary("选择备份文件", danger = true) {
                                 confirmRestore = false
                                 restoreLauncher.launch("*/*")
-                            }) { Text("选择备份文件", color = MaterialTheme.colorScheme.error) }
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { confirmRestore = false }) { Text("取消") }
+                            DialogGhost("取消") { confirmRestore = false }
                         }
                     )
                 }
@@ -2566,16 +2754,16 @@ fun SettingsScreen(
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DialogPrimary("继续导出") {
                                 showExportPwd = false
                                 val name = "言岁AI备份-" + java.text.SimpleDateFormat(
                                     "yyyyMMdd-HHmm", java.util.Locale.US
                                 ).format(java.util.Date()) + ".zip"
                                 exportLauncher.launch(name)
-                            }) { Text("继续导出") }
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showExportPwd = false; exportPwd = "" }) { Text("取消") }
+                            DialogGhost("取消") { showExportPwd = false; exportPwd = "" }
                         }
                     )
                 }
@@ -2603,14 +2791,14 @@ fun SettingsScreen(
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DialogPrimary("恢复") {
                                 showRestorePwd = false
                                 pendingRestoreUri?.let { runRestore(it, restorePwd.takeIf { p -> p.isNotBlank() }) }
                                 restorePwd = ""
-                            }) { Text("恢复") }
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showRestorePwd = false; restorePwd = "" }) { Text("取消") }
+                            DialogGhost("取消") { showRestorePwd = false; restorePwd = "" }
                         }
                     )
                 }
@@ -2709,13 +2897,13 @@ fun SettingsScreen(
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = {
+                            DialogPrimary("存入") {
                                 engine.applyDistilled(mem, per)
                                 distillResult = null
-                            }) { Text("存入") }
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { distillResult = null }) { Text("丢弃") }
+                            DialogGhost("丢弃") { distillResult = null }
                         }
                     )
                 }
@@ -2808,6 +2996,10 @@ fun SettingsScreen(
                 }
                 }
 
+                } // section 3 (系统与权限：电池白名单 + Shizuku)
+
+                if (section == 5) {
+                // 软件更新 · 技能更新（与应用更新归为一类）
                 SectionLabel(
                     "技能更新 · love-companion",
                     "技能内容托管在 GitHub 仓库：点「检查更新」拉取最新版替换本地文件，立即生效、无需重装 App。GitHub 不通时自动切换镜像源。"
@@ -2874,9 +3066,10 @@ fun SettingsScreen(
                     }
                 }
                 }
-                } // section 3
+                } // section 5 · 技能更新
 
                 if (section == 4) {
+                // 自动化 · 每周回顾 / 定时任务
                 SectionLabel("每周回顾", "开启后每周日晚自动汇总本周对话，生成一段回顾通知你，并自动保存存档。需要电池白名单配合。")
                 SettingsCard {
                 var recapOn by remember { mutableStateOf(WeeklyRecapStore.enabled(ctx)) }
@@ -2985,7 +3178,10 @@ fun SettingsScreen(
                 }
                 }
 
-                // 更新与自动化 · 应用更新（移到主动任务后面：低频操作沉底）
+                } // section 4 (自动化：每周回顾 + 定时任务)
+
+                if (section == 5) {
+                // 软件更新 · 应用更新（低频操作沉底）
                 SectionLabel("应用更新", "更新源为 GitHub Releases（不通时自动切换镜像）。下载由系统下载器接管，完成后在本页或弹窗点「立即安装」；首次安装需在系统设置里允许本应用「安装未知应用」。")
                 SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3031,7 +3227,7 @@ fun SettingsScreen(
                     }
                 }
                 }
-                } // section 4
+                } // section 5 · 应用更新
             }
             } // else
         }
@@ -3040,6 +3236,7 @@ fun SettingsScreen(
         // 删除自定义供应商确认（放在 LazyColumn 外，避免随列表滚动）
         confirmDelCustom?.let { url ->
             AppDialog(
+                glass = true,
                 onDismissRequest = { confirmDelCustom = null },
                 title = { Text("删除自定义供应商") },
                 text = {
@@ -3050,7 +3247,7 @@ fun SettingsScreen(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = {
+                    DialogPrimary("删除", danger = true) {
                         engine.removeCustomProvider(url)
                         // 若正删掉的是当前使用地址，回到默认 DeepSeek
                         if (baseUrl.trimEnd('/') == url.trimEnd('/')) {
@@ -3059,10 +3256,10 @@ fun SettingsScreen(
                         customTick++
                         savedTip = false
                         confirmDelCustom = null
-                    }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { confirmDelCustom = null }) { Text("取消") }
+                    DialogGhost("取消") { confirmDelCustom = null }
                 }
             )
         }
@@ -3101,8 +3298,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogPrimary("添加") {
                         if (taskPrompt.isBlank()) taskError = "任务描述不能为空"
                         else if (!Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(taskTime.trim())) taskError = "时间格式不对，例：08:00"
                         else {
@@ -3112,9 +3308,8 @@ fun SettingsScreen(
                             showAddTask = false
                         }
                     }
-                ) { Text("添加") }
             },
-            dismissButton = { TextButton(onClick = { showAddTask = false }) { Text("取消") } }
+            dismissButton = { DialogGhost("取消") { showAddTask = false } }
         )
     }
 
@@ -3151,8 +3346,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
+                DialogPrimary("保存") {
                         if (taskPrompt.isBlank()) taskError = "任务描述不能为空"
                         else if (!Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(taskTime.trim())) taskError = "时间格式不对，例：08:00"
                         else {
@@ -3164,9 +3358,8 @@ fun SettingsScreen(
                             editTask = null
                         }
                     }
-                ) { Text("保存") }
             },
-            dismissButton = { TextButton(onClick = { editTask = null }) { Text("取消") } }
+            dismissButton = { DialogGhost("取消") { editTask = null } }
         )
     }
 
@@ -3181,7 +3374,7 @@ fun SettingsScreen(
             onDismissRequest = { showAbout = false },
             title = { Text("关于言岁AI") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         "言赴岁安 · 让AI常伴",
                         style = MaterialTheme.typography.bodySmall,
@@ -3191,26 +3384,48 @@ fun SettingsScreen(
                     Text(
                         "把大模型装进口袋：多供应商 API、多模态看图、技能扩展与本地备份，手机零负担。",
                         style = MaterialTheme.typography.bodySmall,
-                        lineHeight = 19.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                   )
-                    Text(
-                        "版本 v$currentVer",
-                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 20.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(2.dp))
+                    // 信息键值行：标签弱化 + 值 mono，替代原来一坨散落的句子
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "版本",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(56.dp)
+                        )
+                        Text("v$currentVer", style = MonoStyle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(UiRadius.Small))
+                            .clickable { openUrl(ctx, "https://yansui.moyan06.icu") }
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            "官网",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(56.dp)
+                        )
+                        Text("yansui.moyan06.icu", style = MonoStyle, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Default.OpenInNew, contentDescription = "打开官网", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        "官网：yansui.moyan06.icu",
+                        "© 2026 言岁AI",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable {
-                            openUrl(ctx, "https://yansui.moyan06.icu")
-                        }
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAbout = false }) { Text("知道了") }
+                DialogPrimary("知道了") { showAbout = false }
             }
         )
     }
@@ -3249,20 +3464,20 @@ fun SettingsScreen(
                 },
                 confirmButton = {
                     when (appUpdState) {
-                        "available" -> TextButton(onClick = {
+                        "available" -> DialogPrimary("下载更新") {
                             appDlSrcIdx = 0
                             appDlId = AppUpdater.enqueueDownload(ctx, rel, 0)
                             appDlProgress = 0
                             appUpdMsg = ""
                             appUpdState = "downloading"
-                        }) { Text("下载更新") }
-                        "downloading" -> TextButton(onClick = {}, enabled = false) { Text("下载中…") }
-                        "ready" -> TextButton(onClick = {
+                        }
+                        "downloading" -> DialogPrimary("下载中…", enabled = false) {}
+                        "ready" -> DialogPrimary("立即安装") {
                             appApkFile?.let {
                                 AppUpdater.install(ctx, it)
                                 if (appDlId > 0) AppUpdater.afterInstallLaunched(ctx, appDlId)
                             }
-                        }) { Text("立即安装") }
+                        }
                     }
                 },
                 dismissButton = {

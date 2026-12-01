@@ -17,22 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -243,7 +234,6 @@ fun ModelPickerSheet(
     val shown = ModelPresets.all.filter { it.vision == visionOnly }
     // 已保存的自定义供应商：主页选择器同步展示（和设置页同一份存储）
     val customList = remember { engine.listCustomProviders() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     fun pick(p: ModelPreset) {
         if (engine.keyFor(p.provider).isNullOrBlank()) {
@@ -254,17 +244,16 @@ fun ModelPickerSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+    SwipeUpSheet(
+        onDismiss = onDismiss,
+        pageMode = showCustom || askKeyFor != null // ⑨ 进入编辑页时抽屉升到全屏、内容延伸成页
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .navigationBarsPadding()
+                .padding(bottom = 20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -281,28 +270,13 @@ fun ModelPickerSheet(
             }
             Spacer(Modifier.height(6.dp))
 
-            // 纯文本 / 多模态 切换
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = !visionOnly,
-                    onClick = { visionOnly = false },
-                    label = { Text("纯文本") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        selectedLabelColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-                FilterChip(
-                    selected = visionOnly,
-                    onClick = { visionOnly = true },
-                    label = { Text("多模态") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        selectedLabelColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-            }
-            Spacer(Modifier.height(8.dp))
+            // 纯文本 / 多模态 切换：书页叠放双页签，选中页与下方列表连成一体
+            BookmarkTabPage(
+                firstLabel = "纯文本",
+                secondLabel = "多模态",
+                secondSelected = visionOnly,
+                onSelect = { visionOnly = it },
+            ) {
 
             // 按供应商分组，组间加小标题（分段后同厂商的行仍相邻，不跨段插入）
             shown.forEachIndexed { index, p ->
@@ -422,6 +396,7 @@ fun ModelPickerSheet(
                 Text("在设置页管理 · 支持微调模型名", style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(6.dp))
+            }
         }
     }
 
@@ -545,28 +520,15 @@ private fun ApiKeyDialog(preset: ModelPreset, onDismiss: () -> Unit, onConfirm: 
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it },
-                    label = { Text("API Key") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(UiRadius.Medium),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    )
-                )
+                Field("API Key", key, { key = it }, singleLine = true, masked = true)
                 Spacer(Modifier.height(8.dp))
                 Text(preset.baseUrl, style = MonoStyle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(key) }, enabled = key.isNotBlank()) { Text("连接") }
+            DialogPrimary("连接", enabled = key.isNotBlank()) { onConfirm(key) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { DialogGhost("取消") { onDismiss() } }
     )
 }
 
@@ -581,35 +543,18 @@ private fun CustomModelDialog(engine: AgentEngine, onDismiss: () -> Unit, onSave
         title = { Text("自定义模型") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = baseUrl, onValueChange = { baseUrl = it },
-                    label = { Text("接口地址（OpenAI 兼容）") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
-                )
-                OutlinedTextField(
-                    value = model, onValueChange = { model = it },
-                    label = { Text("模型名") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
-                )
-                OutlinedTextField(
-                    value = key, onValueChange = { key = it },
-                    label = { Text("API Key（本地模型等可留空）") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(UiRadius.Medium)
-                )
+                Field("接口地址（OpenAI 兼容）", baseUrl, { baseUrl = it }, singleLine = true)
+                Field("模型名", model, { model = it }, singleLine = true)
+                Field("API Key（本地模型等可留空）", key, { key = it }, singleLine = true, masked = true)
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    engine.setProviderKey(providerKeyOf(baseUrl), key)
-                    engine.saveConfig(baseUrl, key, model, engine.config?.maxRounds ?: com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS)
-                    onSaved()
-                },
-                enabled = baseUrl.isNotBlank() && model.isNotBlank()
-            ) { Text("保存并使用") }
+            DialogPrimary("保存并使用", enabled = baseUrl.isNotBlank() && model.isNotBlank()) {
+                engine.setProviderKey(providerKeyOf(baseUrl), key)
+                engine.saveConfig(baseUrl, key, model, engine.config?.maxRounds ?: com.mobileagent.core.ModelConfig.DEFAULT_MAX_ROUNDS)
+                onSaved()
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { DialogGhost("取消") { onDismiss() } }
     )
 }

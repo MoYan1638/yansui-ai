@@ -10,7 +10,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -18,28 +17,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 视觉体系（方案定稿）：中性色打底 + 单强调色。
- * 夜间 = 电光青，白天 = 信号绿，仅跟随系统，不提供手动切换。
- * 强调色降了半档饱和度（色相不变）：低半档更显沉稳，玻璃折射下的观感也更耐看。
+ * 视觉体系 2.0（玻璃拟态为主 + 新拟态为辅）：
+ * - 夜间 = 玻璃拟态主导：深炭黑底 + 半透明层次 + 电光青，卡片靠"透"和"浮"分层
+ * - 白天 = 新拟态主导：暖灰白同色系底 + 双光影起伏 + 信号绿，控件靠"凹凸"分层
+ * 强调色延续上一版（降半档饱和），玻璃折射下耐看。
  */
 
 // 强调色
-val AccentDark = Color(0xFF35B4C0)   // 电光青（原 39C5CF 降饱和）
-val AccentLight = Color(0xFF42B273)  // 信号绿（原 4FBE7D 降饱和）
+val AccentDark = Color(0xFF35B4C0)   // 电光青
+val AccentLight = Color(0xFF42B273)  // 信号绿
 
-// 夜间中性色：背景保持不动（玻璃采样底），卡片/气泡层与背景拉开层次让内容"浮"起来
-private val DarkBg = Color(0xFF101214)
-private val DarkSurface = Color(0xFF1C1F24)
-private val DarkSurfaceHigh = Color(0xFF272B32)
-private val DarkText = Color(0xFFE8EAED)
-private val DarkTextDim = Color(0xFF9AA0A6)
+// 夜间中性色：深炭黑打底，卡片层只比背景亮一点点（夜间玻璃感靠半透明+棱边高光，不靠色差硬分层）
+private val DarkBg = Color(0xFF0C0E11)
+private val DarkSurface = Color(0xFF14171C)
+private val DarkSurfaceHigh = Color(0xFF1B2027)
+private val DarkText = Color(0xFFE9ECEF)
+private val DarkTextDim = Color(0xFF97A0AB)
 
-// 白天中性色：背景不动（玻璃采样底），卡片纯白、次级层浅灰，形成干净三层
-private val LightBg = Color(0xFFF7F7F5)
-private val LightSurface = Color(0xFFFFFFFF)
-private val LightSurfaceHigh = Color(0xFFF0F1EE)
-private val LightText = Color(0xFF1A1C1E)
-private val LightTextDim = Color(0xFF6B6F73)
+// 白天中性色：暖灰白同色系（新拟态要求控件与背景同色，靠光影而不是色相分层）
+private val LightBg = Color(0xFFE8EAE4)
+private val LightSurface = Color(0xFFEFF1EB)
+private val LightSurfaceHigh = Color(0xFFE2E4DD)
+private val LightText = Color(0xFF1B1D1A)
+private val LightTextDim = Color(0xFF6C7068)
 
 /** 字体层级：标题补字重、正文放松行高，让信息有主次（玻璃区文字用显式字号，不受影响） */
 private val AppTypography = Typography(
@@ -54,25 +54,25 @@ private val AppTypography = Typography(
 )
 
 /**
- * 形状方案：兜底形状档位——没显式指定 shape 的 Material 组件（TextButton、菜单等）
- * 自动继承这套，整体圆角语言统一柔和；显式写了 RoundedCornerShape 的组件不受影响。
+ * 形状方案：玻璃/新拟态语言都偏"圆润饱满"，档位整体上调一档；
+ * 显式写了 RoundedCornerShape 的组件不受影响。
  */
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 private val DarkScheme = darkColorScheme(
     primary = AccentDark,
     onPrimary = Color(0xFF002022),
-    primaryContainer = Color(0xFF14454A),      // 强调色的深底：芯片、强调卡片用它，比 primary 直出柔和
+    primaryContainer = Color(0xFF14454A),
     onPrimaryContainer = Color(0xFFB8E9EE),
-    secondaryContainer = Color(0xFF272B32),
+    secondaryContainer = Color(0xFF1B2027),
     onSecondaryContainer = Color(0xFFC4C9CF),
-    error = Color(0xFFE05A5A),                 // 品牌失败色（原组件私有 FailColor 收编进主题）
+    error = Color(0xFFE05A5A),
     onError = Color(0xFF2E0F0C),
     errorContainer = Color(0xFF571F1B),
     onErrorContainer = Color(0xFFF1B7B3),
@@ -82,23 +82,23 @@ private val DarkScheme = darkColorScheme(
     onSurface = DarkText,
     surfaceVariant = DarkSurfaceHigh,
     onSurfaceVariant = DarkTextDim,
-    surfaceContainerLowest = Color(0xFF14171A),
-    surfaceContainerLow = Color(0xFF191C20),
-    surfaceContainer = Color(0xFF1F2227),
-    surfaceContainerHigh = Color(0xFF262A30),
-    surfaceContainerHighest = Color(0xFF2C3138),
-    outline = Color(0xFF3A4048),
-    outlineVariant = Color(0xFF2A2E34)
+    surfaceContainerLowest = Color(0xFF101318),
+    surfaceContainerLow = Color(0xFF12151A),
+    surfaceContainer = Color(0xFF171B21),
+    surfaceContainerHigh = Color(0xFF1D222A),
+    surfaceContainerHighest = Color(0xFF242A32),
+    outline = Color(0xFF3A414B),
+    outlineVariant = Color(0xFF242A32)
 )
 
 private val LightScheme = lightColorScheme(
     primary = AccentLight,
     onPrimary = Color(0xFF00220F),
-    primaryContainer = Color(0xFFDDF2E4),      // 强调色的浅底：芯片、强调卡片用它，比 primary 直出柔和
+    primaryContainer = Color(0xFFDCF1E3),
     onPrimaryContainer = Color(0xFF00391F),
-    secondaryContainer = Color(0xFFF0F1EE),
+    secondaryContainer = Color(0xFFEFF1EB),
     onSecondaryContainer = Color(0xFF4A4E52),
-    error = Color(0xFFC63A31),                 // 浅色下加深一档：白底对比 ≥4.5:1，色相与夜间品牌失败色一致
+    error = Color(0xFFC63A31),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFF7D9D6),
     onErrorContainer = Color(0xFF5C1A15),
@@ -108,13 +108,13 @@ private val LightScheme = lightColorScheme(
     onSurface = LightText,
     surfaceVariant = LightSurfaceHigh,
     onSurfaceVariant = LightTextDim,
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFAFAF8),
-    surfaceContainer = Color(0xFFF3F3F0),
-    surfaceContainerHigh = Color(0xFFECEDE9),
-    surfaceContainerHighest = Color(0xFFE6E7E3),
-    outline = Color(0xFFDCDCD8),
-    outlineVariant = Color(0xFFE8E8E4)
+    surfaceContainerLowest = Color(0xFFF7F8F4),
+    surfaceContainerLow = Color(0xFFF1F2EC),
+    surfaceContainer = Color(0xFFEAECe6),
+    surfaceContainerHigh = Color(0xFFE2E4DE),
+    surfaceContainerHighest = Color(0xFFDBDDD7),
+    outline = Color(0xFFD3D5CF),
+    outlineVariant = Color(0xFFDFE1DB)
 )
 
 /** 等宽字体点缀：技术信息（模型名、端点、工具调用）用 mono，正文用默认 */
@@ -125,16 +125,16 @@ val MonoStyle = TextStyle(
 )
 
 /**
- * 圆角令牌（UI 优化方案 P0）：所有非玻璃界面组件复用同一套三档。
+ * 圆角令牌：玻璃胶囊 / 新拟态控件统一圆润语言。
  * 玻璃导航 / 输入栏自有圆角（22 / 26dp）不并入，保持玻璃形态独立。
  */
 object UiRadius {
-    val Small = 8.dp    // 标签胶囊、小按钮、输入框、附件文件胶囊、顶栏小按钮
-    val Medium = 12.dp  // 工具卡片、模型行、列表条目、Skill 市场入口卡
-    val Large = 16.dp   // 设置卡片、主列表卡片、弹窗主体
+    val Small = 10.dp   // 标签胶囊、小按钮、输入框、附件文件胶囊、顶栏小按钮
+    val Medium = 14.dp  // 工具卡片、模型行、列表条目、Skill 市场入口卡
+    val Large = 20.dp   // 设置卡片、主列表卡片、弹窗主体
 }
 
-/** 间距令牌（UI 优化方案 P0）：统一到 4 的倍数档位，组件不再写零散 dp */
+/** 间距令牌：统一到 4 的倍数档位，组件不再写零散 dp */
 object UiSpacing {
     val XS = 4.dp
     val S = 8.dp
@@ -144,12 +144,19 @@ object UiSpacing {
 }
 
 /**
- * 页面底色：整页统一纯色，跟随明暗主题，不做渐变晕染。
- * 必须画进 layerBackdrop 内部（玻璃录制层里）——否则玻璃采样到的是透明像素，
- * 模糊后变灰，整条底栏像蒙了一层灰雾；纯色同样是不透明像素，玻璃照常能采到。
+ * 页面底色：整页纵向微渐变（顶部微亮、底部微沉）——
+ * 玻璃要"有东西可折"，纯平色玻璃会显脏；渐变是不透明像素，玻璃照常能采到。
+ * 必须画进 layerBackdrop 内部（玻璃录制层里）。
  */
 @Composable
-fun appBackgroundBrush(): Brush = SolidColor(MaterialTheme.colorScheme.background)
+fun appBackgroundBrush(): Brush {
+    val dark = isSystemInDarkTheme()
+    return if (dark) {
+        Brush.verticalGradient(listOf(Color(0xFF0E1115), Color(0xFF0A0C0F)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFECEEE8), Color(0xFFE4E6DF)))
+    }
+}
 
 @Composable
 fun MobileAgentTheme(content: @Composable () -> Unit) {

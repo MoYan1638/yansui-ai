@@ -1,7 +1,9 @@
 package com.mobileagent.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.ByteArrayOutputStream
@@ -237,61 +240,63 @@ fun ExportDialog(
         onDismissRequest = onDismiss,
         title = { Text("导出为文件") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // 格式选择：未选新拟态凸起、选中强调色玻璃，同宽等高对齐
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EXPORT_FORMATS.forEach { (key, label) ->
-                        Surface(
-                            onClick = { fmt = key },
-                            shape = RoundedCornerShape(UiRadius.Small),
-                            color = if (fmt == key) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                            border = androidx.compose.foundation.BorderStroke(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            )
+                        val selected = fmt == key
+                        Box(
+                            modifier = Modifier
+                                .then(
+                                    if (selected) Modifier.glassPanel(
+                                        RoundedCornerShape(UiRadius.Medium),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    else Modifier.neuRaised(RoundedCornerShape(UiRadius.Medium))
+                                )
+                                .clickable { fmt = key }
                         ) {
                             Text(
                                 label,
                                 fontSize = 13.sp,
-                                color = if (fmt == key) MaterialTheme.colorScheme.primary
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
                             )
                         }
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(UiRadius.Small),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                    modifier = Modifier.fillMaxWidth()
+                // 内容预览：新拟态凹陷，内容"嵌"进面板
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .neuInset(RoundedCornerShape(UiRadius.Medium))
                 ) {
                     Text(
                         req.content.take(1200) + if (req.content.length > 1200) "\n…（预览前 1200 字，共 ${req.content.length} 字）" else "",
                         fontSize = 11.sp,
-                        lineHeight = 15.sp,
+                        lineHeight = 16.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .heightIn(max = 220.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(10.dp)
+                            .padding(12.dp)
                     )
                 }
                 Text(
                     "保存时在系统对话框中选择位置；文件已存在时由系统提示是否替换。",
                     fontSize = 11.sp,
+                    lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(fmt) }, enabled = !busy) {
-                Text(if (busy) "导出中…" else "保存", color = MaterialTheme.colorScheme.primary)
-            }
+            DialogPrimary(if (busy) "导出中…" else "保存", enabled = !busy) { onExport(fmt) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            DialogGhost("取消", enabled = !busy) { onDismiss() }
         }
     )
 }

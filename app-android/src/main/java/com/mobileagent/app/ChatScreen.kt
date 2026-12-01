@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -426,19 +427,19 @@ private fun Bubble(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
     ) {
-        Surface(
-            shape = RoundedCornerShape(
-                topStart = if (isUser) 18.dp else 6.dp,
-                topEnd = if (isUser) 6.dp else 18.dp,
-                bottomStart = 18.dp,
-                bottomEnd = 18.dp
-            ),
-            // 去描边：靠柔和色差 + 微阴影浮起，比一圈硬边框更有质感；用户气泡强调色更实一点
-            color = if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-            else MaterialTheme.colorScheme.surface,
-            shadowElevation = 2.dp,
+        // 玻璃拟态气泡：AI 白玻璃，用户强调色玻璃；无投影（白底 shadow 渗灰线），分层靠材质
+        Box(
             modifier = Modifier
                 .widthIn(max = maxBubbleWidth)
+                .glassPanel(
+                    RoundedCornerShape(
+                        topStart = if (isUser) 18.dp else 6.dp,
+                        topEnd = if (isUser) 6.dp else 18.dp,
+                        bottomStart = 18.dp,
+                        bottomEnd = 18.dp
+                    ),
+                    tint = if (isUser) MaterialTheme.colorScheme.primary else null
+                )
                 .combinedClickable(
                     onClick = { onDismissMenu() },
                     onLongClick = {
@@ -1064,11 +1065,10 @@ private fun buildDisplayRows(items: List<ChatItem>): List<DisplayRow> {
 private fun ToolGroupCard(entries: List<Pair<Int, ChatItem.Tool>>) {
     var open by remember { mutableStateOf(false) }
     val failCount = entries.count { !it.second.ok }
-    Surface(
-        shape = RoundedCornerShape(UiRadius.Medium),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-        modifier = Modifier.fillMaxWidth(0.92f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .glassPanel(RoundedCornerShape(UiRadius.Medium))
     ) {
         Column(modifier = Modifier.animateContentSize(tween(MotionDur.STD, easing = AppEasing))) {
             Row(
@@ -1141,11 +1141,10 @@ private fun ToolCard(item: ChatItem.Tool) {
         else -> MaterialTheme.colorScheme.error
     }
 
-    Surface(
-        shape = RoundedCornerShape(UiRadius.Medium),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth(0.92f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .glassPanel(RoundedCornerShape(UiRadius.Medium))
     ) {
         Column(modifier = Modifier.animateContentSize(tween(MotionDur.STD, easing = AppEasing))) {
             // 头部：状态 + 工具名 + 参数省略 + chevron
@@ -1321,7 +1320,8 @@ fun ChatScreen(
     val keyboard = LocalSoftwareKeyboardController.current
 
     fun toast(msg: String) {
-        android.widget.Toast.makeText(ctxRef, msg, android.widget.Toast.LENGTH_SHORT).show()
+        // 顶部下滑 Banner 替代 Toast：不打断输入、可点按收起
+        AppBanner.show(msg)
     }
 
     // 导出：生成字节 → 写入 SAF 选中的 Uri；重名由系统对话框处理，失败 toast 具体原因
@@ -1725,12 +1725,12 @@ fun ChatScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 开新话题：归档当前对话 + 新上下文（旧记录留在对话流里）；保留文字标签，别只剩一个孤零零的＋
-            Surface(
-                onClick = { startNewTopic() },
-                enabled = !running,
-                shape = RoundedCornerShape(UiRadius.Small),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            Box(
+                modifier = Modifier
+                    .neuRaised(RoundedCornerShape(UiRadius.Small))
+                    .defaultMinSize(minHeight = 34.dp)
+                    .clickable(enabled = !running) { startNewTopic() },
+                contentAlignment = Alignment.Center
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1754,33 +1754,35 @@ fun ChatScreen(
             }
             Spacer(Modifier.width(6.dp))
             // 历史会话（归档的旧对话，只读回看）——紧跟新会话成左侧按钮组，不悬在屏幕中间
-            Surface(
-                onClick = { showHistory = true },
-                shape = RoundedCornerShape(UiRadius.Small),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            Box(
+                modifier = Modifier
+                    .neuRaised(RoundedCornerShape(UiRadius.Small))
+                    .defaultMinSize(minHeight = 34.dp)
+                    .clickable { showHistory = true },
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     "历史",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
             Spacer(Modifier.weight(1f))
             // 模型徽章：点击弹出选模型层
-            Surface(
-                onClick = { showPicker = true },
-                shape = RoundedCornerShape(UiRadius.Small),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            Box(
+                modifier = Modifier
+                    .neuRaised(RoundedCornerShape(UiRadius.Small))
+                    .defaultMinSize(minHeight = 34.dp)
+                    .clickable { showPicker = true },
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     ModelPresets.displayName(currentModel, engine.listCustomProviders()),
                     style = MonoStyle,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
@@ -2011,6 +2013,25 @@ fun ChatScreen(
                     )
             )
         }
+
+        // 顶部渐隐幕布（与技能页同款）：列表顶端画的就是 appBackgroundBrush，
+        // 渐变从这里开始，所以幕布基色取渐变顶端色与背景严丝合缝、无接缝。
+        // contentPadding.top(24dp) == 幕布高，静止时首条消息完整在幕布下方；
+        // 上滚时消息被底色逐渐覆盖、到顶端完全融入背景。
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(24.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to if (isSystemInDarkTheme()) Color(0xFF0E1115) else Color(0xFFECEEE8),
+                        0.4f to (if (isSystemInDarkTheme()) Color(0xFF0E1115) else Color(0xFFECEEE8)).copy(alpha = 0.72f),
+                        0.75f to (if (isSystemInDarkTheme()) Color(0xFF0E1115) else Color(0xFFECEEE8)).copy(alpha = 0.3f),
+                        1f to Color.Transparent
+                    )
+                )
+        )
 
         // 抽屉开着时点消息区任意处收起：直接在 LazyColumn 上监听单击，
         // 不能盖透明遮罩（遮罩会把整个消息区盖成 hit 目标，滚动全被吃掉，真机反馈）
@@ -2342,21 +2363,19 @@ fun ChatScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // 附加「＋」：点开贴按钮向上弹的小抽屉，聚合发图/发文件两个入口
-                        Surface(
-                            onClick = {
-                                attachOpen = !attachOpen
-                            },
-                            enabled = !running,
-                            shape = RoundedCornerShape(UiRadius.Small),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.padding(end = 4.dp)
+                        // 附加「＋」：点开贴按钮向上弹的小抽屉，聚合发图/发文件两个入口（新拟态凸起圆钮）
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .neuRaised(CircleShape)
+                                .clickable(enabled = !running) { attachOpen = !attachOpen }
                         ) {
                             Icon(
                                 Icons.Default.Add,
                                 contentDescription = "附件",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
-                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                                    .padding(horizontal = 11.dp, vertical = 10.dp)
                                     .size(18.dp)
                             )
                         }
@@ -2477,17 +2496,17 @@ fun ChatScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogPrimary("保存为技能") {
                     if (engine.installSkill(skillName, body)) toast("技能「$skillName」已保存")
                     else toast("保存失败，请重试")
                     skillOffer = null
-                }) { Text("保存为技能") }
+                }
             },
             dismissButton = {
-                TextButton(onClick = {
+                DialogGhost("仅粘贴") {
                     input = body
                     skillOffer = null
-                }) { Text("仅粘贴") }
+                }
             }
         )
     }
@@ -2523,7 +2542,7 @@ fun ChatScreen(
             },
             confirmButton = {
                 if (!installing) {
-                    TextButton(onClick = {
+                    DialogPrimary("下载并安装") {
                         skillInstallStage = "连接服务器"
                         skillInstallFrac = null
                         Thread {
@@ -2537,12 +2556,12 @@ fun ChatScreen(
                                 if (r.isSuccess) skillUrlOffer = null
                             }
                         }.start()
-                    }) { Text("下载并安装") }
+                    }
                 }
             },
             dismissButton = {
                 if (!installing) {
-                    TextButton(onClick = { skillUrlOffer = null }) { Text("取消") }
+                    DialogGhost("取消") { skillUrlOffer = null }
                 }
             }
         )
@@ -2605,7 +2624,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showHistory = false }) { Text("关闭") }
+                DialogPrimary("关闭") { showHistory = false }
             }
         )
     }
@@ -2633,7 +2652,7 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewingSession = null }) { Text("关闭") }
+                DialogPrimary("关闭") { viewingSession = null }
             }
         )
     }
@@ -2656,6 +2675,7 @@ fun ChatScreen(
     // 「清除（含上下文）」确认：不可恢复，明确告知后果
     clearTarget.takeIf { it >= 0 }?.let { idx ->
         AppDialog(
+            glass = true,
             onDismissRequest = { clearTarget = -1 },
             title = { Text("清除这条消息？") },
             text = {
@@ -2666,12 +2686,10 @@ fun ChatScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { clearItem(idx); clearTarget = -1 }) {
-                    Text("清除", color = MaterialTheme.colorScheme.error)
-                }
+                DialogPrimary("清除", danger = true) { clearItem(idx); clearTarget = -1 }
             },
             dismissButton = {
-                TextButton(onClick = { clearTarget = -1 }) { Text("取消") }
+                DialogGhost("取消") { clearTarget = -1 }
             }
         )
     }
@@ -2712,14 +2730,10 @@ fun ChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { respond(true); pendingConfirm = null }) {
-                    Text("允许执行", color = MaterialTheme.colorScheme.primary)
-                }
+                DialogPrimary("允许执行") { respond(true); pendingConfirm = null }
             },
             dismissButton = {
-                TextButton(onClick = { respond(false); pendingConfirm = null }) {
-                    Text("拒绝", color = MaterialTheme.colorScheme.error)
-                }
+                DialogGhost("拒绝") { respond(false); pendingConfirm = null }
             }
         )
     }
