@@ -67,8 +67,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -753,7 +756,7 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
             when (s) {
                 1 -> OnboardingCover()
                 2 -> Column {
-                    Text("STEP 1/2 · 选择模型 API", style = MonoStyle, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("STEP 2/3 · 选择模型 API", style = MonoStyle, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(8.dp))
                     Text("填入接入信息", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
                     Spacer(Modifier.height(4.dp))
@@ -784,7 +787,9 @@ fun OnboardingScreen(engine: AgentEngine, onDone: () -> Unit) {
                     }
                     Spacer(Modifier.height(10.dp))
                     TextButton(onClick = { showGuide = true }) {
-                        Text("还没有 API Key？先建一个 ↗")
+                        Text("还没有 API Key？先建一个")
+                        Spacer(Modifier.width(3.dp))
+                        Icon(Icons.Default.OpenInNew, contentDescription = "打开建 Key 教程", modifier = Modifier.size(15.dp))
                     }
                     Spacer(Modifier.height(4.dp))
                     OutlinedButton(
@@ -860,6 +865,8 @@ private fun OnboardingCover() {
         animationSpec = infiniteRepeatable(tween(520)), label = "blink"
     )
     Column {
+        Text("STEP 1/3 · 欢迎", style = MonoStyle, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(10.dp))
         Row {
             Text(">", style = MonoStyle, fontSize = 40.sp, color = MaterialTheme.colorScheme.primary)
             Text(
@@ -1047,15 +1054,24 @@ private fun ApiProviderCard(g: ApiGuide) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
-                    "打开官网 ↗",
-                    style = MonoStyle,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clickable { openUrl(ctx, g.url) }
                         .padding(4.dp)
-                )
+                ) {
+                    Text(
+                        "打开官网",
+                        style = MonoStyle,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Icon(
+                        Icons.Default.OpenInNew, contentDescription = "打开官网",
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp)
+                    )
+                }
             }
         }
     }
@@ -1065,7 +1081,7 @@ private fun ApiProviderCard(g: ApiGuide) {
 @Composable
 private fun OnboardingPerms() {
     Column {
-        Text("STEP 2/2 · 权限", style = MonoStyle, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        Text("STEP 3/3 · 权限", style = MonoStyle, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
         Text("基础权限清单", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(4.dp))
@@ -2099,7 +2115,7 @@ fun SettingsScreen(
                                 enabled = maxRounds > 16,
                                 shape = RoundedCornerShape(UiRadius.Small),
                                 modifier = Modifier.size(40.dp)
-                            ) { Text("−", fontSize = 18.sp) }
+                            ) { Icon(Icons.Default.Remove, contentDescription = "减少轮数", modifier = Modifier.size(20.dp)) }
                             Spacer(Modifier.width(12.dp))
                             Text("$maxRounds 轮", style = MonoStyle, fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -2110,7 +2126,7 @@ fun SettingsScreen(
                                 enabled = maxRounds < 60,
                                 shape = RoundedCornerShape(UiRadius.Small),
                                 modifier = Modifier.size(40.dp)
-                            ) { Text("＋", fontSize = 16.sp) }
+                            ) { Icon(Icons.Default.Add, contentDescription = "增加轮数", modifier = Modifier.size(20.dp)) }
                         }
                         Text("工具循环最多跑这么多轮，复杂任务可调高；轮数越多耗时与 token 消耗越大",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2685,7 +2701,11 @@ fun SettingsScreen(
                     onClick = { showAddTask = true },
                     shape = RoundedCornerShape(UiRadius.Small),
                     modifier = Modifier.padding(top = 6.dp)
-                ) { Text("＋ 添加主动任务") }
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("添加主动任务")
+                }
                 }
 
                 // 更新与自动化 · 应用更新（移到主动任务后面：低频操作沉底）

@@ -161,7 +161,7 @@ import kotlinx.coroutines.withContext
 private sealed interface ChatItem {
     /** 用户气泡；imageFiles=已发图缩略图文件路径（落盘持久，重启后仍显示）；files=随消息发出的附件文件名（内容不落盘） */
     data class User(val text: String, val quote: String? = null, val imageFiles: List<String> = emptyList(), val files: List<String> = emptyList()) : ChatItem
-    data class Agent(val text: String) : ChatItem
+    data class Agent(val text: String, val stopIcon: Boolean = false) : ChatItem // stopIcon=「已停止生成」系统状态行，显示 Stop 矢量图标
     data class Meta(val rounds: Int, val maxRounds: Int, val tokens: Int, val skills: Int) : ChatItem
     /** 会话分隔：新话题开始处（旧记录保留在上方） */
     data class Divider(val label: String) : ChatItem
@@ -1564,7 +1564,7 @@ fun ChatScreen(
                 onFailed = { msg ->
                     main.post {
                         if (msg == "已停止生成") {
-                            items += ChatItem.Agent("⏹ 已停止生成")
+                            items += ChatItem.Agent("已停止生成", stopIcon = true)
                             engine.endTurn("（已停止生成）")
                         } else {
                             items += ChatItem.Agent("⚠ 出错了：$msg")
@@ -1901,15 +1901,37 @@ fun ChatScreen(
                         )
                     }
                     is ChatItem.Agent -> Enter(idx in enterAnimIdx) {
-                        Bubble(
-                            text = m.text,
-                            isUser = false,
-                            markdown = true,
-                            menuOpen = menuIdx == idx,
-                            onLongPress = { menuIdx = idx },
-                            onDismissMenu = { menuIdx = -1 },
-                            menu = menuBody
-                        )
+                        if (m.stopIcon) {
+                            // 系统状态行：Stop 矢量图标 + 文字，不再用 ⏹ 字符塞进气泡
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Stop, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    m.text,
+                                    style = MonoStyle,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            Bubble(
+                                text = m.text,
+                                isUser = false,
+                                markdown = true,
+                                menuOpen = menuIdx == idx,
+                                onLongPress = { menuIdx = idx },
+                                onDismissMenu = { menuIdx = -1 },
+                                menu = menuBody
+                            )
+                        }
                     }
                     is ChatItem.Meta -> Enter(idx in enterAnimIdx) {
                         // 末条 Meta 才能重新生成（纯文本轮）；生成中不显示
@@ -1993,7 +2015,7 @@ fun ChatScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(UiRadius.Large),
-                    color = if (darkTheme) Color(0xFF1B1E23) else Color.White.copy(alpha = 0.94f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
                     Row(
@@ -2077,7 +2099,7 @@ fun ChatScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(UiRadius.Large),
-                    color = if (darkTheme) Color(0xFF1B1E23) else Color.White.copy(alpha = 0.94f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
                     Row(
@@ -2102,8 +2124,15 @@ fun ChatScreen(
                                         modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Icon(
+                                            Icons.Default.Description,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
                                         Text(
-                                            "📄 ${pf.name}",
+                                            pf.name,
                                             fontSize = 12.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -2349,7 +2378,7 @@ fun ChatScreen(
                         animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendBg"
                     )
                     val sendFg by animateColorAsState(
-                        targetValue = if (sendActive) Color(0xFF101215) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (sendActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                         animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sendFg"
                     )
                     val sendGlow by animateFloatAsState(
