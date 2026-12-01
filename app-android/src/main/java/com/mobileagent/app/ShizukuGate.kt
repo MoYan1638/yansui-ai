@@ -10,6 +10,31 @@ import rikka.shizuku.Shizuku
 object ShizukuGate {
     const val REQUEST_CODE = 1001
 
+    /** App 原生库目录（含伪装成 .so 的内置工具二进制），由 AgentEngine 启动时注入 */
+    var nativeLibDir: String? = null
+
+    private const val TOOLS_DIR = "/data/local/tmp/yansui-tools"
+    private const val TOOLS_VER = "v103"
+
+    /**
+     * 内置工具引导（幂等，首次执行时释放，之后直接加 PATH）：
+     * jniLibs 里伪装成 lib*.so 的静态二进制（curl/jq）会被装到 nativeLibraryDir（shell 可读可执行），
+     * 但文件名带 lib 前缀且路径深，用 shell 自身 cp 成短名+chmod，放进 /data/local/tmp（shell 可写、可执行、重启不丢）。
+     */
+    private fun toolBootstrap(): String {
+        val nat = nativeLibDir ?: return ""
+        return (
+            "{ [ -x $TOOLS_DIR/.ver-$TOOLS_VER ] || { mkdir -p $TOOLS_DIR && " +
+            "cp -f '$nat/libjqbin.so' $TOOLS_DIR/jq && " +
+            "cp -f '$nat/libcurlbin.so' $TOOLS_DIR/curl && " +
+            "chmod 755 $TOOLS_DIR/jq $TOOLS_DIR/curl && " +
+            "touch $TOOLS_DIR/.ver-$TOOLS_VER; } ; } 2>/dev/null\n" +
+            "export PATH=$TOOLS_DIR:\$PATH\n" +
+            // Android 无 /etc/resolv.conf（musl 静态 curl 读不到 DNS）——用 DoH 兼容层补上，函数会遮蔽 PATH 查找
+            "curl() { command curl --doh-url https://223.5.5.5/dns-query \"\$@\"; }"
+        )
+    }
+
     /** Shizuku 服务是否在运行（已安装且 Binder 活着） */
     fun ping(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
@@ -31,7 +56,9 @@ object ShizukuGate {
      * 统一用 shell 可访问的 /sdcard 作为工作目录。
      */
     fun run(cmd: String, workdir: String?): String = try {
-        val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, "/sdcard")
+        val boot = toolBootstrap()
+        val full = if (boot.isBlank()) cmd else "$boot\n$cmd"
+        val p = Shizuku.newProcess(arrayOf("sh", "-c", full), null, "/sdcard")
         val finished = p.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)
         val output = p.inputStream.readBytes().toString(Charsets.UTF_8).take(4000)
         val err = p.errorStream.readBytes().toString(Charsets.UTF_8).take(500)

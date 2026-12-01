@@ -103,6 +103,7 @@ class AgentEngine(
 
     /** 启动初始化：提取技能 → 解析 → 过闸门 → 恢复会话检查点 → 读配置与状态。主线程调用一次 */
     fun initialize() {
+        ShizukuGate.nativeLibDir = appContext.applicationInfo.nativeLibraryDir // 内置 curl/jq 所在目录
         extractSkillsFromAssets()
         refreshSkills()
         loadSkillState()

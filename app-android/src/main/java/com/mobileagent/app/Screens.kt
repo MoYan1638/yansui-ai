@@ -71,6 +71,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -1179,6 +1180,49 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        // 运行环境声明：装技能前让用户先知道手机上哪些能力真的可用，避免装了跑不了的技能
+        var showEnv by remember { mutableStateOf(false) }
+        Surface(
+            onClick = { showEnv = !showEnv },
+            shape = RoundedCornerShape(UiRadius.Medium),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (showEnv) "本机运行环境" else "本机运行环境 · 点开查看",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (showEnv) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "可直接运行：\n" +
+                            "· Python 3.13（标准库 + requests / pyyaml / beautifulsoup4 / Pillow），技能里的 Python 脚本由 AI 自动执行\n" +
+                            "· jq、curl（AI 执行命令时可直接调用）\n\n" +
+                            "无法运行（装前注意）：\n" +
+                            "· Node.js / npm 生态\n" +
+                            "· 浏览器自动化（playwright / puppeteer / selenium）\n" +
+                            "· Docker、本地端口服务\n" +
+                            "· 运行时 pip install（缺库的 Python 技能会提示缺什么）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp
+                    )
+                }
             }
         }
         // 安装教程入口：让新用户能自己走通「复制 Prompt」安装法

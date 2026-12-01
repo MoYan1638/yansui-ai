@@ -1,7 +1,7 @@
 {
-  "version": "0.8.101",
-  "code": 137,
-  "notes": "Python 技能真正可用了：内置 Python 3.13 运行时（Chaquopy，标准库全量 + requests/pyyaml/bs4），新增 run_python 工具——技能里的 .py 脚本或内联代码都能直接执行，单次上限 60 秒。Python 从「硬伤依赖」降级为「可运行」，纯 Python 技能不再弹兼容性警告；仍然装不了的只有 Node/浏览器自动化/Docker 这类。代价是安装包增加约 20MB。注意：运行时不可 pip install，冷门第三方库若未预装会提示缺库。",
-  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.101/yansui-ai-0.8.101-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.101/yansui-ai-0.8.101-release.apk"
+  "version": "0.8.102",
+  "code": 138,
+  "notes": "技能环境再扩一档：① Python 预装库新增 Pillow（图像处理，图片类技能主流依赖）；② 内置 jq、curl 静态二进制——AI 执行命令时可直接调用（curl 内置 DoH 兜底，解决 Android shell 解析不了域名的系统级限制）；③ Skill 库新增「本机运行环境」声明卡：装技能前点开就能看到手机上哪些能力真的可用、哪些装了也跑不了。",
+  "apk": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.102/yansui-ai-0.8.102-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.102/yansui-ai-0.8.102-release.apk"
 }

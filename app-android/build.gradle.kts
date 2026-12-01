@@ -12,8 +12,8 @@ android {
         applicationId = "com.yansui.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 137
-        versionName = "0.8.101"
+        versionCode = 138
+        versionName = "0.8.102"
     }
 
     defaultConfig {
@@ -55,6 +55,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    packaging {
+        // 内置 curl/jq 伪装成 lib*.so 藏在 jniLibs：必须真解压成文件（默认是 APK 内软链接），
+        // shell 用户才能对 nativeLibraryDir 里的它们执行 cp/chmod
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 // 内置 Python 3.13（与构建机 Python 3.13 匹配）：
@@ -67,6 +75,7 @@ chaquopy {
             install("requests")
             install("pyyaml")
             install("beautifulsoup4")
+            install("pillow") // 图像处理：技能生态里图片类技能的主流依赖（Chaquopy 官方预编译）
         }
     }
 }

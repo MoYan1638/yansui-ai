@@ -11,7 +11,7 @@ object SkillAdapter {
     /** 正文特征 → 适配提示。特征命中才给对应条目，避免每技能都背一大段废话 */
     private val patternNotes = listOf(
         Regex("""\bpython3?\s+\S""", RegexOption.IGNORE_CASE) to
-            "正文用 Python 跑脚本：本机已内置 Python 3.13 运行时，用 run_python 工具执行（script 传技能内脚本路径，或直接给 code 内联执行）；run_command 里没有 python 命令",
+            "正文用 Python 跑脚本：本机已内置 Python 3.13 运行时（含 Pillow 图像处理），用 run_python 工具执行（script 传技能内脚本路径，或直接给 code 内联执行）；run_command 里没有 python 命令",
         Regex("""\bnode\s+\S""", RegexOption.IGNORE_CASE) to
             "正文用 Node.js 跑脚本：设备未预装 Node，无法直接运行；改用等价的纯文本/HTTP 方式，或向用户说明",
         Regex("""\b(npm|yarn|pnpm)\s""", RegexOption.IGNORE_CASE) to
@@ -50,7 +50,8 @@ object SkillAdapter {
     /** 全局移动端能力说明：只要注入了第三方（非内置）技能就给一段，让模型先建立正确的环境认知 */
     fun globalNote(): String =
         "【移动端适配】上述第三方技能多为桌面环境编写，按本机真实能力执行，做不到就换等效方法或向用户说明：\n" +
-        "- 有内置 Python 3.13（run_python 工具：script 传脚本路径或 code 内联执行，含标准库与 requests/pyyaml/bs4，单次限 60 秒）；无 Node、无 pip install\n" +
+        "- 有内置 Python 3.13（run_python 工具：script 传脚本路径或 code 内联执行，含标准库与 requests/pyyaml/bs4/Pillow，单次限 60 秒）；无 Node、无 pip install\n" +
+        "- run_command 里可直接用内置工具 jq（JSON 处理）和 curl（HTTP，支持 https）；fetch_url 仍在需要正文提取时优先\n" +
         "- 无桌面 GUI/可编程浏览器；命令用 run_command（会请用户确认，经 Shizuku 以 shell 身份运行，工作目录 /sdcard，只能访问 shell 可读路径）\n" +
         "- read_file/write_file 仅限应用沙箱工作区；/sdcard 的文件经 run_command 访问\n" +
         "- 网络请求用 fetch_url；未预装的运行时（node 等）不要硬跑"

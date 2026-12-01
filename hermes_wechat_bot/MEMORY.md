@@ -569,3 +569,10 @@
 - 分级逻辑：hardLimits 非空=受限（警示+死命令）；仅 patternNotes=可降级（等效方法）；两者皆无=完全兼容
 - bug 修复：Kotlin raw string 里 `C:////` 是正则双反斜杠（匹配两个 \ 字符），`C:/Users` 一个反斜杠根本匹配不上——**raw string 里正则的 \ 转义就是字面一个 \，别再双写**
 - 发版小坑：gh release notes 里含 `C:/` 时 Git Bash 把它当路径展开报 "C:/: Is a directory"（release 本身创建成功，notes 丢失部分内容）；含反斜杠的文本写进 notes 要小心
+
+## 2026-12-01 v0.8.101 内置 Python 运行时
+- **WorkBuddy Bash 会话自带代理环境变量**（HTTP_PROXY/HTTPS_PROXY=127.0.0.1:51917）：curl/gh 自动走代理所以测试通，但 Gradle 守护进程不读这些 env，新依赖下载全部失败。报错极具误导性——"Plugin xxx not found in any repository"，其实网络根本没出去。解决：gradlew 命令行传 `-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=51917`（不要写进 gradle.properties，代理只在会话里存活）。
+- Chaquopy 17.2 与 AGP 9.5.x 兼容（官方支持 7.3~9.5.x），minSdk≥24；abiFilters 只留 arm64-v8a 比 arm64+x86_64 省约 8MB。pip 块要求构建机 Python 主次版本与 app 一致（本机 py -3.13 刚好匹配）。
+- Kotlin `Thread.join(ms)` 返回 Unit，不能 `val ok = thread.join(ms); !ok`——编译错 "Unresolved reference 'not'"；用 `thread.join(ms); val ok = !thread.isAlive`。
+- Chaquopy 进程内解释器无法强杀：超时只能守护线程+有限等待的"软超时"，超时后线程自然跑完但结果丢弃；每次调用前后用 sys.argv/sys.path/cwd 快照恢复现场，保证互不污染。
+- Python 工具设计要点：runpy.run_path(script, run_name="__main__") 执行技能脚本、catch SystemExit 取退出码、redirect_stdout/StringIO 捕获输出回传模型；技能目录在 App 私有 filesDir 下，App uid 进程内执行反而比 Shizuku shell（无权访问私有目录）权限更好。
