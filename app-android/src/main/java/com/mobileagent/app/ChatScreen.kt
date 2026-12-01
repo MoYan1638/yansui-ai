@@ -2018,6 +2018,7 @@ fun ChatScreen(
         // 渐变从这里开始，所以幕布基色取渐变顶端色与背景严丝合缝、无接缝。
         // contentPadding.top(24dp) == 幕布高，静止时首条消息完整在幕布下方；
         // 上滚时消息被底色逐渐覆盖、到顶端完全融入背景。
+        val curtainTop = if (isSystemInDarkTheme()) BgTopDark else BgTopLight
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -2025,9 +2026,9 @@ fun ChatScreen(
                 .height(24.dp)
                 .background(
                     Brush.verticalGradient(
-                        0f to if (isSystemInDarkTheme()) Color(0xFF0E1115) else Color(0xFFECEEE8),
-                        0.4f to (if (isSystemInDarkTheme()) Color(0xFF0E1115) else Color(0xFFECEEE8)).copy(alpha = 0.72f),
-                        0.75f to (if (isSystemInDarkTheme()) Color(0xFF0E1115) else Color(0xFFECEEE8)).copy(alpha = 0.3f),
+                        0f to curtainTop,
+                        0.4f to curtainTop.copy(alpha = 0.72f),
+                        0.75f to curtainTop.copy(alpha = 0.3f),
                         1f to Color.Transparent
                     )
                 )

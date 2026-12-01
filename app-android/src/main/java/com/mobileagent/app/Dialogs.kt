@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -91,7 +92,9 @@ fun Modifier.pressScale(onClick: () -> Unit, scale: Float = 0.975f): Modifier {
 fun AppDialog(
     onDismissRequest: () -> Unit,
     title: @Composable () -> Unit,
-    text: (@Composable () -> Unit)? = null,
+    // 正文槽是 ColumnScope：与 M3 AlertDialog 语义一致，多个兄弟节点会竖排而不是叠放
+    // （曾因 Box 语义让教程弹窗的介绍文字和列表重叠，v0.9.22 修复的根治）
+    text: (@Composable ColumnScope.() -> Unit)? = null,
     confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
@@ -199,14 +202,15 @@ fun AppDialog(
                     }
                     if (text != null) {
                         Spacer(Modifier.height(14.dp))
-                        // 正文槽：超高时自己滚动（weight fill=false 在封顶 Column 里拿到剩余空间）
+                        // 正文槽：超高时自己滚动（weight fill=false 在封顶 Column 里拿到剩余空间）；
+                        // 内部再包一层 Column 落实“竖排”语义，调用处直接写兄弟节点即可
                         Box(
                             Modifier
                                 .weight(1f, fill = false)
                                 .verticalScroll(rememberScrollState())
                         ) {
                             CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyMedium) {
-                                text()
+                                Column { text() }
                             }
                         }
                     }

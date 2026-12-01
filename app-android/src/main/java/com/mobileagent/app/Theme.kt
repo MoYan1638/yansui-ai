@@ -147,14 +147,22 @@ object UiSpacing {
  * 页面底色：整页纵向微渐变（顶部微亮、底部微沉）——
  * 玻璃要"有东西可折"，纯平色玻璃会显脏；渐变是不透明像素，玻璃照常能采到。
  * 必须画进 layerBackdrop 内部（玻璃录制层里）。
+ *
+ * 四个端点色抽成公共常量：渐隐幕布（技能页/聊天页）按位置取色也用同一组值，
+ * 集中定义避免幕布与页面渐变各自硬编码漂移出接缝。
  */
+val BgTopDark = Color(0xFF0E1115)
+val BgBottomDark = Color(0xFF0A0C0F)
+val BgTopLight = Color(0xFFECEEE8)
+val BgBottomLight = Color(0xFFE4E6DF)
+
 @Composable
 fun appBackgroundBrush(): Brush {
     val dark = isSystemInDarkTheme()
     return if (dark) {
-        Brush.verticalGradient(listOf(Color(0xFF0E1115), Color(0xFF0A0C0F)))
+        Brush.verticalGradient(listOf(BgTopDark, BgBottomDark))
     } else {
-        Brush.verticalGradient(listOf(Color(0xFFECEEE8), Color(0xFFE4E6DF)))
+        Brush.verticalGradient(listOf(BgTopLight, BgBottomLight))
     }
 }
 

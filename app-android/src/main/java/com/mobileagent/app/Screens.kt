@@ -1753,12 +1753,12 @@ fun SkillsScreen(engine: AgentEngine, bottomInset: Dp = 0.dp) {
             } // items
             } // LazyColumn
 
-            // 渐隐幕布：按幕布在整屏中的实际位置，从页面底色渐变（浅色 ECEEE8→E4E6DF /
-            // 深色 0E1115→0A0C0F）插值出本处底色。固定取顶端色会与本处底色差 2~3 级，
-            // 大面积纯色上就是一条隐约的直线；按位置取色后幕布顶边与背景完全同色，无接缝。
+            // 渐隐幕布：按幕布在整屏中的实际位置，从页面底色渐变插值出本处底色。
+            // 固定取顶端色会与本处底色差 2~3 级，大面积纯色上就是一条隐约的直线；
+            // 按位置取色后幕布顶边与背景完全同色，无接缝。端点色取自 Theme.kt 公共常量。
             val darkNow = isSystemInDarkTheme()
-            val bgTop = if (darkNow) Color(0xFF0E1115) else Color(0xFFECEEE8)
-            val bgBottom = if (darkNow) Color(0xFF0A0C0F) else Color(0xFFE4E6DF)
+            val bgTop = if (darkNow) BgTopDark else BgTopLight
+            val bgBottom = if (darkNow) BgBottomDark else BgBottomLight
             val screenH = with(LocalDensity.current) {
                 LocalConfiguration.current.screenHeightDp.dp.toPx()
             }
