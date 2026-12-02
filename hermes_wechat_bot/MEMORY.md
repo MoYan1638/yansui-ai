@@ -929,3 +929,8 @@
 - 落地页首屏 CTA 区加了"隐私政策"幽灵按钮 + 页脚小链接，样式与备案链接一致。
 - 备案影响评估：Shizuku 是技术通道库不收集数据，对备案/商店均无影响；love-companion（内置 AI 恋人技能，gate.json 已有 18+ 门禁）对工信部备案无影响，用户确认不上应用商店，故无商店审核风险，仅留存记录。
 - update.json 里 Release.code 字段解析后实际无人使用——更新判断只按 versionName 逐段数字比较，code 写错不会误判更新。
+
+## 2026-12-02 落地页部署纠偏
+- **部署真身在独立仓库 MoYan1638/yansui-landing（本地 E:/WorkBuddyData/yansui-landing），不是 mobile-agent/landing/**——后者只是留档副本，改副本不推送独立仓库 = 线上不更新。用户反馈"看不到"时先核对部署链路再怀疑推送。
+- Vercel 项目 yansui-landing 已连接 GitHub 仓库，push 到 main 自动部署（约 30s 生效），vercel CLI `--prod` 都不需要（本次 CLI 部署还撞 502 代理，与 GitHub https 推送同款网络问题；token 在 ~/.vercel_token 仅作兜底）。
+- cleanUrls:true → privacy.html 也可用 /privacy 访问；备案隐私政策链接填 https://yansui.moyan06.icu/privacy.html。
