@@ -917,3 +917,8 @@
 - 审查 v0.9.32 各高风险链路（流式/记忆/会话索引/定时任务/R8）：停止生成异常路径完整（send 的 catch Exception+catch Throwable 都判断 cancelRequested）；_index.json 老安装 ids 对不上自动重建正确；MemoryStore 兼容旧 `- 事实` 格式、trim 保序；R8 proguard 业务层整体 keep 覆盖新类。
 - **发现并修**：chatStream 原来只把"解析失败（httpCode==null）"降级非流式，HTTP 400 直接抛。但国产模型/代理转发常因不认 stream/stream_options 参数返回 400→用户一开流式就报 400，反而比加流式前更差。改为 400 也降级试一次非流式：成功=仅失去逐字效果，非流式同样 400 则抛非流式错误（文案更准），401/403/404 硬错误不降级。
 - 教训：给 OpenAI 兼容协议加"可选增强参数"（stream_options 等）必须假设部分供应商不认；降级判定要覆盖"参数被拒（400）"而不只是"解析失败"。
+
+## 2026-12-02 发布前二轮审查
+- AppUpdater：isNewer 只按 versionName 逐段数字比较，Release.code 字段解析后无人使用——update.json 的 code 写错不会导致误判更新，发布时按规范对齐即可；1.0.0 > 0.9.32 判定正确；下载残留 versionName 相等时返回 false 不会重复弹装。
+- memory_write 收紧：content 缺失原是 !! 抛 NPE（有 executeTool 兜底但文案差），改 ToolException；remove_by_category 原缺 category 会默认清「一般」整类记忆（误删风险），改为一律拒绝要求指明分类。
+- R8 assembleRelease 对最新代码构建通过；流式渲染分支（气泡+生成中 / 思考中）逻辑正确。

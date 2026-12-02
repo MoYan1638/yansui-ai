@@ -146,23 +146,29 @@ class BuiltinTools(
                 val category = args["category"]?.jsonPrimitive?.contentOrNull ?: ""
                 when (mode) {
                     "replace" -> {
-                        val content = args["content"]!!.jsonPrimitive.content
+                        val content = args["content"]?.jsonPrimitive?.contentOrNull
+                            ?: throw ToolException("缺少 content 参数")
                         memoryFile.parent?.let { Files.createDirectories(it) }
                         memoryFile.writeTextCompat(content)
                         return "记忆已整体替换"
                     }
                     "remove_by_category" -> {
-                        val n = MemoryStore.removeByCategory(memoryFile, category.ifBlank { MemoryStore.DEFAULT_CATEGORY })
-                        return "已清理分类「${category}」的 $n 条记忆"
+                        // 防误删：不带 category 一律拒绝，绝不默认清「一般」分类（模型忘传参数时不至于整类记忆消失）
+                        val cat = category.trim()
+                        if (cat.isEmpty()) throw ToolException("缺少 category 参数：请指明要清理的分类名")
+                        val n = MemoryStore.removeByCategory(memoryFile, cat)
+                        return if (n > 0) "已清理分类「$cat」的 $n 条记忆" else "分类「$cat」下没有记忆条目"
                     }
                     "update" -> {
-                        val content = args["content"]!!.jsonPrimitive.content
+                        val content = args["content"]?.jsonPrimitive?.contentOrNull
+                            ?: throw ToolException("缺少 content 参数")
                         val prefix = args["match_prefix"]?.jsonPrimitive?.contentOrNull ?: ""
                         val r = MemoryStore.update(memoryFile, category.ifBlank { null }, prefix, content)
                         return "记忆已" + if (r == "updated") "更新（覆盖旧事实）" else "追加"
                     }
                     else -> { // append：结构化去重写入
-                        val content = args["content"]!!.jsonPrimitive.content
+                        val content = args["content"]?.jsonPrimitive?.contentOrNull
+                            ?: throw ToolException("缺少 content 参数")
                         val r = MemoryStore.append(memoryFile, category, content)
                         return "记忆已" + if (r == "updated") "更新（去重）" else "保存"
                     }
