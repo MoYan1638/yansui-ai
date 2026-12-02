@@ -160,7 +160,11 @@ class AgentLoop(
         /** 多张图的 data URL（优先于单张 imageDataUrl，兼容旧调用点） */
         imageDataUrls: List<String> = emptyList(),
         /** 返回 true 表示用户请求停止：每轮开始/每个工具执行前检查，随时中断本轮 */
-        shouldCancel: (() -> Boolean)? = null
+        shouldCancel: (() -> Boolean)? = null,
+        /** SSE 流式增量（P2）：非空时用流式请求，逐个文本片段回调供 UI 边生成边显示 */
+        onToken: ((String) -> Unit)? = null,
+        /** 每轮流式开始：UI 据此清空上一轮的临时气泡 */
+        onStreamStart: (() -> Unit)? = null
     ): String {
         val urls = imageDataUrls.ifEmpty { imageDataUrl?.let { listOf(it) } ?: emptyList() }
         history.add(
@@ -192,7 +196,7 @@ class AgentLoop(
             append("2. 每次工具调用后根据观察结果决定下一步，不要臆测结果\n")
             append("3. 敏感操作（删除、支付、泄露隐私）必须先征询用户\n")
             append("4. 任务完成后简洁汇报做了什么、结果在哪\n")
-            append("5. 长期记忆（重要）：当对话中出现用户的个人信息、喜好厌恶、重要日期、约定、项目背景等值得长期记住的事，主动调用 memory_write 记一条简洁事实（一行一条，不要每句都记）；对话结束前回顾本轮，有漏记的重要信息补记\n")
+            append("5. 长期记忆（重要）：当对话中出现用户的个人信息、喜好厌恶、重要日期、约定、项目背景等值得长期记住的事，主动调用 memory_write 记一条简洁事实（一行一条，不要每句都记），可带 category 分类（偏好/项目/健康等）；同一件事有新进展用 mode=update 覆盖旧事实，不要重复记两条；对话结束前回顾本轮，有漏记的重要信息补记\n")
             append("6. 用户消息里含网页链接（http/https）且意图是让你读链接内容时，先调用 fetch_url 读取正文再回答；不要凭链接地址猜测内容\n")
         } + skillSection(userInput) + usageSection + (memorySection(userInput) ?: "")
 
@@ -212,8 +216,12 @@ class AgentLoop(
             if (shouldCancel?.invoke() == true) throw TurnCancelled()
             rounds++
             compressIfNeeded(history)
+            val messages = listOf(msg("system", finalSystem)) + history
             val resp = try {
-                client.chat(listOf(msg("system", finalSystem)) + history, tools)
+                if (onToken != null)
+                    client.chatStream(messages, tools, onToken, { onStreamStart?.invoke() }, shouldCancel)
+                else
+                    client.chat(messages, tools)
             } catch (e: ModelException) {
                 lastRounds = rounds
                 return "模型调用失败：${e.message}"

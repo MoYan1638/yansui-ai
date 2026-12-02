@@ -121,6 +121,150 @@ class ModelClient(private val config: ModelConfig) {
         throw lastError ?: ModelException("模型调用失败（未知原因）")
     }
 
+    /**
+     * 流式对话（P2 SSE）：逐块把正文增量交给 onDelta，供 UI 边生成边显示。
+     * 返回与非流式 chat() 完全同构的 JsonObject（choices[0].message + usage），
+     * 因此 AgentLoop 的工具循环无需改动即可复用。
+     *
+     * 兼容降级：供应商不支持 stream / 返回非 SSE 格式（httpCode==null 的解析失败），
+     * 自动回退到已验证的非流式 chat()——用户只是失去逐字效果，功能不中断。
+     */
+    fun chatStream(
+        messages: List<JsonElement>,
+        tools: List<Tool>,
+        onDelta: (String) -> Unit,
+        onStreamStart: () -> Unit = {},
+        shouldCancel: (() -> Boolean)? = null
+    ): JsonObject {
+        val body = buildJsonObject {
+            put("model", config.model)
+            put("messages", JsonArray(messages))
+            put("temperature", 0.7)
+            if (tools.isNotEmpty()) put("tools", JsonArray(tools.map { it.toOpenAiSchema() }))
+            put("stream", true)
+            put("stream_options", buildJsonObject { put("include_usage", true) })
+        }
+        var attempt = 0
+        var lastError: ModelException? = null
+        while (attempt <= MAX_RETRIES) {
+            if (attempt > 0) {
+                try { Thread.sleep(backoffMs(attempt)) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+            }
+            try {
+                // 每次尝试都从第 0 字重来：上次尝试若吐了一半再失败，UI 要先清掉那半截
+                onStreamStart()
+                return doChatStream(body, onDelta, shouldCancel)
+            } catch (e: ModelException) {
+                if (!e.retryable) {
+                    // 真正的 HTTP 错误（401/404/400…）按原样抛，错误文案与重试策略不变；
+                    // 仅"流格式不支持"这类解析失败（无 httpCode）回退非流式
+                    if (e.httpCode == null) return chat(messages, tools)
+                    throw e
+                }
+                lastError = e
+                attempt++
+            } catch (e: java.io.IOException) {
+                if (shouldCancel?.invoke() == true) throw e // 用户停止：交给上层收尾
+                lastError = ModelException(
+                    "网络连接失败：连不上 ${config.baseUrl}（${e.message ?: e.javaClass.simpleName}），请检查网络或接口地址",
+                    retryable = true
+                )
+                attempt++
+            }
+        }
+        // 网络重试耗尽：最后再试一次非流式（某些代理掐 SSE 但普通 POST 能通）
+        return try { chat(messages, tools) }
+               catch (e: ModelException) { throw lastError ?: e }
+    }
+
+    /** 读 SSE 流并拼回完整响应对象；tool_calls 按 index 聚合分片，arguments 逐片拼接 */
+    private fun doChatStream(
+        body: JsonObject,
+        onDelta: (String) -> Unit,
+        shouldCancel: (() -> Boolean)?
+    ): JsonObject {
+        val conn = java.net.URI("${config.baseUrl}/chat/completions").toURL()
+            .openConnection() as java.net.HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 30_000
+            conn.readTimeout = 120_000
+            conn.doOutput = true
+            conn.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Accept", "text/event-stream")
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            if (code != 200) {
+                val err = conn.errorStream?.readBytes()?.toString(Charsets.UTF_8) ?: ""
+                throw httpError(code, err)
+            }
+            val content = StringBuilder()
+            // index -> 可变工具调用片段（id/type/name/arguments）
+            val toolCalls = LinkedHashMap<Int, MutableMap<String, String>>()
+            var usage: JsonObject? = null
+            var finishReason: String? = null
+            val reader = conn.inputStream.bufferedReader(Charsets.UTF_8)
+            while (true) {
+                if (shouldCancel?.invoke() == true) throw java.io.InterruptedIOException("用户停止生成")
+                val line = reader.readLine() ?: break
+                if (!line.startsWith("data:")) continue
+                val data = line.removePrefix("data:").trim()
+                if (data == "[DONE]" || data.isEmpty()) break
+                val chunk = runCatching { Json.parseToJsonElement(data).jsonObject }.getOrNull() ?: continue
+                chunk["usage"]?.jsonObject?.let { usage = it }
+                val choices = chunk["choices"]?.jsonArray ?: continue
+                for (c in choices) {
+                    val obj = c.jsonObject
+                    obj["finish_reason"]?.jsonPrimitive?.contentOrNull?.let { finishReason = it }
+                    val delta = obj["delta"]?.jsonObject ?: continue
+                    delta["content"]?.jsonPrimitive?.contentOrNull?.let { piece ->
+                        if (piece.isNotEmpty()) { content.append(piece); onDelta(piece) }
+                    }
+                    delta["tool_calls"]?.jsonArray?.forEach { tc ->
+                        val o = tc.jsonObject
+                        val idx = o["index"]?.jsonPrimitive?.intOrNull ?: 0
+                        val slot = toolCalls.getOrPut(idx) { mutableMapOf() }
+                        o["id"]?.jsonPrimitive?.contentOrNull?.let { slot["id"] = it }
+                        o["type"]?.jsonPrimitive?.contentOrNull?.let { slot["type"] = it }
+                        o["function"]?.jsonObject?.let { fn ->
+                            fn["name"]?.jsonPrimitive?.contentOrNull?.let { slot["name"] = (slot["name"] ?: "") + it }
+                            fn["arguments"]?.jsonPrimitive?.contentOrNull?.let { slot["arguments"] = (slot["arguments"] ?: "") + it }
+                        }
+                    }
+                }
+            }
+            return buildJsonObject {
+                put("choices", buildJsonArray {
+                    add(buildJsonObject {
+                        put("message", buildJsonObject {
+                            put("role", JsonPrimitive("assistant"))
+                            put("content", JsonPrimitive(content.toString()))
+                            if (toolCalls.isNotEmpty()) {
+                                put("tool_calls", buildJsonArray {
+                                    toolCalls.toSortedMap().values.forEach { s ->
+                                        add(buildJsonObject {
+                                            put("id", JsonPrimitive(s["id"] ?: ""))
+                                            put("type", JsonPrimitive(s["type"] ?: "function"))
+                                            put("function", buildJsonObject {
+                                                put("name", JsonPrimitive(s["name"] ?: ""))
+                                                put("arguments", JsonPrimitive(s["arguments"] ?: "{}"))
+                                            })
+                                        })
+                                    }
+                                })
+                            }
+                        })
+                        finishReason?.let { put("finish_reason", JsonPrimitive(it)) }
+                    })
+                })
+                usage?.let { put("usage", it) }
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun doChat(body: JsonObject): JsonObject {
         val conn = java.net.URI("${config.baseUrl}/chat/completions").toURL()
             .openConnection() as java.net.HttpURLConnection

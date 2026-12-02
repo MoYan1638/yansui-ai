@@ -72,23 +72,53 @@ class AgentTaskService : Service() {
          */
         fun executeTask(context: Context, id: String) {
             try {
-                val task = CronStore.all(context).firstOrNull { it.id == id } ?: return
-                val engine = AgentEngine(context, ephemeralHistory = true)
-                engine.initialize()
-                val result = CompletableFuture<String>()
-                engine.send(
-                    input = task.prompt,
-                    onToolStart = { _, _ -> },
-                    onToolCall = { _, _, _ -> },
-                    onDone = { reply, _, _, _ -> result.complete(reply) },
-                    onFailed = { msg -> result.complete("任务失败：$msg") }
+                var task = CronStore.all(context).firstOrNull { it.id == id } ?: return
+                if (!task.enabled) return // 停用中的任务不执行
+
+                // 单次运行：返回 Result，失败带原因；对"生成失败"文案也判为失败
+                fun runOnce(): Result<String> {
+                    val engine = AgentEngine(context, ephemeralHistory = true)
+                    engine.initialize()
+                    val result = CompletableFuture<String>()
+                    engine.send(
+                        input = task.prompt,
+                        onToolStart = { _, _ -> },
+                        onToolCall = { _, _, _ -> },
+                        onDone = { reply, _, _, _ -> result.complete(reply) },
+                        onFailed = { msg -> result.completeExceptionally(RuntimeException(msg)) }
+                    )
+                    return try {
+                        val reply = result.get(10, TimeUnit.MINUTES)
+                        if (reply.startsWith("任务失败")) Result.failure(RuntimeException(reply))
+                        else Result.success(reply)
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                }
+
+                // 瞬时失败重试一次（P1）：模型抖动/网络闪断时第二次常能成功
+                var outcome = runOnce()
+                if (outcome.isFailure) outcome = runOnce()
+
+                // 任务可能被停用时又被改了，重新读一次拿最新 enabled/repeat
+                task = CronStore.all(context).firstOrNull { it.id == id } ?: return
+                outcome.fold(
+                    onSuccess = { reply ->
+                        CronStore.updateResult(context, id, reply)
+                        CronStore.updateRunStatus(context, id, success = true)
+                        notifyTaskResult(context, "● Agent 任务完成：${task.prompt.take(20)}", reply)
+                    },
+                    onFailure = { e ->
+                        val reason = e.message ?: e.javaClass.simpleName
+                        CronStore.updateRunStatus(context, id, success = false, error = reason)
+                        notifyTaskResult(context, "● Agent 任务失败：${task.prompt.take(20)}", "已重试一次仍失败：$reason")
+                    }
                 )
-                val reply = result.get(10, TimeUnit.MINUTES)
-                CronStore.updateResult(context, id, reply)
-                notifyTaskResult(context, "● Agent 任务完成：${task.prompt.take(20)}", reply)
+                task = CronStore.all(context).firstOrNull { it.id == id } ?: return
                 if (task.repeat) CronScheduler.scheduleNext(context, task)
                 else CronStore.remove(context, id) // 单次任务跑完即清
             } catch (e: Exception) {
+                runCatching { CronStore.updateRunStatus(context, id, success = false, error = e.message) }
                 notifyTaskResult(context, "● Agent 任务失败：${id.take(8)}", e.message ?: e.javaClass.simpleName)
             }
         }

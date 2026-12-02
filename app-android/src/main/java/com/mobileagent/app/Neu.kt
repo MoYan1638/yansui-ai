@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -46,23 +47,28 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Modifier.glassPanel(shape: Shape = RoundedCornerShape(UiRadius.Large), tint: Color? = null): Modifier {
     val dark = isSystemInDarkTheme()
-    val baseAlphaTop = if (dark) 0.10f else 0.72f
-    val baseAlphaBottom = if (dark) 0.04f else 0.42f
-    val fillTop = tint?.copy(alpha = baseAlphaTop) ?: Color.White.copy(alpha = baseAlphaTop)
-    val fillBottom = tint?.copy(alpha = baseAlphaBottom) ?: Color.White.copy(alpha = baseAlphaBottom)
+    val fillTop = tint?.copy(alpha = PanelGlass.fillTop(dark)) ?: Color.White.copy(alpha = PanelGlass.fillTop(dark))
+    val fillBottom = tint?.copy(alpha = PanelGlass.fillBottom(dark)) ?: Color.White.copy(alpha = PanelGlass.fillBottom(dark))
     val fill = Brush.verticalGradient(listOf(fillTop, fillBottom))
     // 棱边：上亮下暗（玻璃厚度感）
-    val edgeTopAlpha = if (dark) 0.22f else 0.95f
-    val edgeBottomAlpha = if (dark) 0.04f else 0.30f
     val edge = Brush.verticalGradient(
         listOf(
-            (tint ?: Color.White).copy(alpha = edgeTopAlpha),
-            (tint ?: Color.White).copy(alpha = edgeBottomAlpha)
+            (tint ?: Color.White).copy(alpha = PanelGlass.edgeTop(dark)),
+            (tint ?: Color.White).copy(alpha = PanelGlass.edgeBottom(dark))
         )
+    )
+    // 顶部窄高光（方案第十二节 · 面板玻璃分级）：上沿一道柔光渐隐，玻璃"切口反光"
+    val sheenPx = with(LocalDensity.current) { PanelGlass.topSheenHeight.toPx() }
+    val topSheen = Brush.verticalGradient(
+        0f to (tint ?: Color.White).copy(alpha = PanelGlass.topSheen(dark)),
+        1f to Color.Transparent,
+        startY = 0f,
+        endY = sheenPx
     )
     return this
         .clip(shape)
         .background(fill)
+        .drawBehind { drawRect(topSheen) }
         .border(1.dp, edge, shape)
 }
 

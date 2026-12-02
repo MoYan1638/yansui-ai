@@ -13,6 +13,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -31,7 +32,11 @@ data class CronTask(
     val prompt: String,
     val time: String,        // "HH:mm"
     val repeat: Boolean,     // true = 每天
-    val lastResult: String? = null
+    val lastResult: String? = null,
+    val enabled: Boolean = true,       // 启用/停用开关（P1）：停用只取消闹钟，不删任务
+    val lastRunAt: String? = null,     // 上次执行时间展示串
+    val lastStatus: String? = null,    // "success" / "fail"
+    val lastError: String? = null      // 失败原因（成功时为 null）
 )
 
 // ---------- 存储（自研 JSON，与其余状态一致的落盘方式） ----------
@@ -51,7 +56,11 @@ object CronStore {
                 prompt = obj["prompt"]!!.jsonPrimitive.content,
                 time = obj["time"]!!.jsonPrimitive.content,
                 repeat = obj["repeat"]!!.jsonPrimitive.boolean,
-                lastResult = obj["lastResult"]?.jsonPrimitive?.contentOrNull
+                lastResult = obj["lastResult"]?.jsonPrimitive?.contentOrNull,
+                enabled = obj["enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
+                lastRunAt = obj["lastRunAt"]?.jsonPrimitive?.contentOrNull,
+                lastStatus = obj["lastStatus"]?.jsonPrimitive?.contentOrNull,
+                lastError = obj["lastError"]?.jsonPrimitive?.contentOrNull
             )
         }
     }.getOrDefault(emptyList())
@@ -66,7 +75,11 @@ object CronStore {
                         put("prompt", t.prompt)
                         put("time", t.time)
                         put("repeat", t.repeat)
+                        put("enabled", t.enabled)
                         t.lastResult?.let { put("lastResult", it) }
+                        t.lastRunAt?.let { put("lastRunAt", it) }
+                        t.lastStatus?.let { put("lastStatus", it) }
+                        t.lastError?.let { put("lastError", it) }
                     })
                 }
             }.toString())
@@ -96,6 +109,24 @@ object CronStore {
     fun updateResult(context: Context, id: String, result: String) {
         save(context, all(context).map { if (it.id == id) it.copy(lastResult = result.take(300)) else it })
     }
+
+    /** 启用/停用（P1）：状态落盘，闹钟由调用方按返回值重排/取消 */
+    fun setEnabled(context: Context, id: String, enabled: Boolean) {
+        save(context, all(context).map { if (it.id == id) it.copy(enabled = enabled) else it })
+    }
+
+    /** 记录一次执行结果：时间、成功/失败、错误原因（P1 任务状态） */
+    fun updateRunStatus(context: Context, id: String, success: Boolean, error: String? = null) {
+        val time = java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        save(context, all(context).map {
+            if (it.id == id) it.copy(
+                lastRunAt = time,
+                lastStatus = if (success) "success" else "fail",
+                lastError = if (success) null else error?.take(200)
+            ) else it
+        })
+    }
 }
 
 // ---------- 调度（setAndAllowWhileIdle：Doze 下也能走，无需精确闹钟权限） ----------
@@ -110,8 +141,9 @@ object CronScheduler {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    /** 排下一次触发（明天/今天稍后同分钟） */
+    /** 排下一次触发（明天/今天稍后同分钟）；停用任务不排 */
     fun scheduleNext(context: Context, task: CronTask) {
+        if (!task.enabled) return
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val parts = task.time.split(":")
         if (parts.size != 2) return
@@ -131,7 +163,7 @@ object CronScheduler {
 
     /** 启动/重启后重排全部任务（Octop restart-safe 思想的手机端实现） */
     fun scheduleAll(context: Context) {
-        CronStore.all(context).forEach { scheduleNext(context, it) }
+        CronStore.all(context).filter { it.enabled }.forEach { scheduleNext(context, it) }
     }
 }
 

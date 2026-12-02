@@ -568,9 +568,7 @@ private fun LiquidNavBar(
     val haptics = LocalHapticFeedback.current
     val accent = MaterialTheme.colorScheme.primary
     // 玻璃底色：给模糊结果铺一层薄底，与页面同族色
-    val containerColor =
-        if (dark) Color(0xFF121418).copy(alpha = 0.40f)
-        else Color(0xFFFAFAFA).copy(alpha = 0.46f)
+    val containerColor = GlassTint.navContainer(dark)
     val items = listOf(
         Triple("会话", Icons.Filled.Home, 0),
         Triple("技能", Icons.AutoMirrored.Filled.List, 1),
@@ -3115,7 +3113,11 @@ fun SettingsScreen(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(task.time, style = MonoStyle, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                task.time, style = MonoStyle, fontSize = 13.sp,
+                                color = if (task.enabled) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outline
+                            )
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -3123,23 +3125,48 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = 2,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = if (task.enabled) MaterialTheme.colorScheme.onSurface
+                                            else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                task.lastResult?.let {
+                                // 上次执行状态（P1）：成功/失败 + 时间 + 错误原因
+                                val statusLine = when (task.lastStatus) {
+                                    "success" -> "${task.lastRunAt ?: ""} 运行成功"
+                                    "fail" -> "${task.lastRunAt ?: ""} 运行失败${task.lastError?.let { "：$it" } ?: ""}"
+                                    else -> null
+                                }
+                                if (statusLine != null) {
                                     Text(
-                                        "上次：$it",
-                                        style = MonoStyle,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
+                                        statusLine, style = MonoStyle, fontSize = 11.sp, maxLines = 1,
                                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (task.lastStatus == "fail") MaterialTheme.colorScheme.error
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                } else {
+                                    task.lastResult?.let {
+                                        Text(
+                                            "上次：$it", style = MonoStyle, fontSize = 12.sp, maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                             Text(
                                 if (task.repeat) "每日" else "单次",
                                 style = MonoStyle, fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Switch(
+                                checked = task.enabled,
+                                onCheckedChange = { on ->
+                                    CronStore.setEnabled(ctx, task.id, on)
+                                    if (on) {
+                                        val fresh = CronStore.all(ctx).firstOrNull { it.id == task.id }
+                                        if (fresh != null) CronScheduler.scheduleNext(ctx, fresh)
+                                    } else CronScheduler.cancel(ctx, task.id)
+                                    tasks = CronStore.all(ctx)
+                                },
+                                modifier = Modifier.size(40.dp)
                             )
                             Box(
                                 modifier = Modifier

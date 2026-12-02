@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.mobileagent.core.AgentLoop
 import com.mobileagent.core.BuiltinTools
+import com.mobileagent.core.MemoryStore
 import com.mobileagent.core.ModelClient
 import com.mobileagent.core.ModelConfig
 import com.mobileagent.core.Skill
@@ -306,6 +307,10 @@ class AgentEngine(
         onToolCall: (name: String, args: String, result: String) -> Unit,
         onDone: (reply: String, rounds: Int, tokensIn: Int, tokensOut: Int) -> Unit,
         onFailed: (String) -> Unit,
+        /** SSE 流式增量（P2）：非空时逐字回调，UI 边生成边显示 */
+        onToken: ((String) -> Unit)? = null,
+        /** 每轮流式开始：UI 清空上一条临时气泡 */
+        onStreamStart: (() -> Unit)? = null,
     ) {
         val cfg = config
         if (cfg == null) { onFailed("尚未连接模型，点右上角 ⚡ 选一个"); return }
@@ -346,7 +351,10 @@ class AgentEngine(
             val imageUrls = imageBase64s.ifEmpty { imageBase64?.let { listOf(it) } ?: emptyList() }
                 .filter { it.isNotBlank() }
                 .map { "data:image/jpeg;base64,$it" }
-            val reply = loop.run(input, history, imageDataUrls = imageUrls, shouldCancel = { cancelRequested })
+            val reply = loop.run(
+                input, history, imageDataUrls = imageUrls, shouldCancel = { cancelRequested },
+                onToken = onToken, onStreamStart = onStreamStart
+            )
             onDone(reply, loop.lastRounds, loop.lastTokensIn, loop.lastTokensOut)
         } catch (e: Exception) {
             if (cancelRequested) {
@@ -725,8 +733,48 @@ class AgentEngine(
 
     // ---- 历史会话（新会话=归档旧对话 + 开新上下文，记录永不丢） ----
 
-    /** 归档会话的摘要，供「历史」列表展示 */
-    data class SessionInfo(val id: String, val title: String, val count: Int, val timeLabel: String)
+    /** 归档会话的摘要，供「历史」列表展示。summary 为正文摘要（可选，索引里存，列表不必读全文） */
+    data class SessionInfo(
+        val id: String, val title: String, val count: Int, val timeLabel: String,
+        val summary: String = ""
+    )
+
+    /** 会话元数据索引文件：只存摘要字段，列表打开不再逐条解析完整 history.json */
+    private val sessionIndexPath: Path = sessionsDir.resolve("_index.json")
+
+    /** 写会话索引（全量覆盖）。sessionsDir 必须先创建 */
+    private fun saveSessionIndex(list: List<SessionInfo>) {
+        runCatching {
+            sessionsDir.createDirectories()
+            sessionIndexPath.writeTextCompat(buildJsonArray {
+                list.forEach { s ->
+                    add(buildJsonObject {
+                        put("id", JsonPrimitive(s.id))
+                        put("title", JsonPrimitive(s.title))
+                        put("count", JsonPrimitive(s.count))
+                        put("timeLabel", JsonPrimitive(s.timeLabel))
+                        put("summary", JsonPrimitive(s.summary))
+                    })
+                }
+            }.toString())
+        }
+    }
+
+    /** 读会话索引；文件格式不对/缺字段返回 null 触发重建 */
+    private fun loadSessionIndex(): List<SessionInfo>? = runCatching {
+        if (!Files.exists(sessionIndexPath)) return null
+        val arr = Json.parseToJsonElement(sessionIndexPath.readTextCompat()).jsonArray
+        arr.map { o ->
+            val obj = o.jsonObject
+            SessionInfo(
+                id = obj["id"]!!.jsonPrimitive.content,
+                title = obj["title"]!!.jsonPrimitive.content,
+                count = obj["count"]!!.jsonPrimitive.content.toIntOrNull() ?: 0,
+                timeLabel = obj["timeLabel"]!!.jsonPrimitive.content,
+                summary = obj["summary"]?.jsonPrimitive?.contentOrNull ?: ""
+            )
+        }
+    }.getOrNull()
 
     /** 把当前上下文写进 sessions/<时间戳>.json；返回归档 id（无内容返回 null） */
     private fun archiveHistory(): String? {
@@ -739,42 +787,70 @@ class AgentEngine(
             var n = 1
             while (Files.exists(f)) { id = fmt.format(java.util.Date()) + "-$n"; f = sessionsDir.resolve("$id.json"); n++ }
             f.writeTextCompat(JsonArray(history).toString())
+            // 顺手把这条会话的元数据写进索引（增量追加，避免下次列表全量重扫）
+            val pairs = chatPairs(JsonArray(history))
+            val meta = SessionInfo(
+                id = id,
+                title = pairs.firstOrNull { it.first == "user" }?.second?.take(24)?.replace("\n", " ") ?: "（空会话）",
+                count = pairs.count { it.first == "user" },
+                timeLabel = timeLabelOf(id),
+                summary = pairs.firstOrNull { it.first == "user" }?.second?.take(120)?.replace("\n", " ") ?: ""
+            )
+            val current = loadSessionIndex().orEmpty().toMutableList()
+            current.add(0, meta)
+            saveSessionIndex(current)
+            sessionIndexCache = null // 索引变了，下次列表重读
             id
         }.getOrNull()
     }
 
+    /** 从归档 id（yyyyMMdd-HHmmss[-n]）推导展示时间标签 */
+    private fun timeLabelOf(rawId: String): String = rawId.take(8).let {
+        if (it.length < 8) return ""
+        "${it.substring(4, 6)}/${it.substring(6, 8)} " +
+            rawId.substringAfter("-", "").take(4).let { t ->
+                if (t.length >= 4) "${t.substring(0, 2)}:${t.substring(2, 4)}" else ""
+            }
+    }.trim()
+
     /** 历史会话列表（新的在前）。
-     *  会话索引缓存（V3）：解析每个会话文件抽标题/轮数是列表打开慢的主因，
-     *  按 sessions 目录 mtime 缓存——目录没变直接复用上次结果，归档/删除自动失效 */
-    private var sessionIndexCache: Pair<Long, List<SessionInfo>>? = null
+     *  优先读 sidecar 索引 _index.json（只含摘要，不解析全文）；索引缺失或与目录不同步时
+     *  才逐条解析会话文件重建一次。ids 对不上即视为失效——覆盖老安装（没有索引）与手工增删文件。 */
+    private var sessionIndexCache: List<SessionInfo>? = null
 
     fun archivedSessions(): List<SessionInfo> = runCatching {
         if (!Files.exists(sessionsDir)) return emptyList()
-        val dirMtime = runCatching { Files.getLastModifiedTime(sessionsDir).toMillis() }.getOrElse { 0L }
-        sessionIndexCache?.takeIf { it.first == dirMtime }?.let { return it.second }
-        val list = Files.list(sessionsDir).use { stream ->
-            stream.filter { it.fileName.toString().endsWith(".json") }
+        sessionIndexCache?.let { return it }
+        // 目录里真实的会话 id 集合（排除索引文件本身）
+        val fileIds = Files.list(sessionsDir).use { s ->
+            s.map { it.fileName.toString() }
+                .filter { it.endsWith(".json") && it != "_index.json" }
+                .map { it.removeSuffix(".json") }
                 .sorted(Comparator.reverseOrder())
-                .map { p ->
-                    val pairs = runCatching {
-                        chatPairs(Json.parseToJsonElement(p.readTextCompat()).jsonArray)
-                    }.getOrDefault(emptyList())
-                    val rawId = p.fileName.toString().removeSuffix(".json")
-                    SessionInfo(
-                        id = rawId,
-                        title = pairs.firstOrNull { it.first == "user" }?.second?.take(24)?.replace("\n", " ")
-                            ?: "（空会话）",
-                        count = pairs.count { it.first == "user" },
-                        timeLabel = rawId.take(8).let {
-                            "${it.substring(4, 6)}/${it.substring(6, 8)} " +
-                                rawId.substringAfter("-", "").take(4).let { t ->
-                                    if (t.length >= 4) "${t.substring(0, 2)}:${t.substring(2, 4)}" else ""
-                                }
-                        }.trim()
-                    )
-                }.collect(java.util.stream.Collectors.toList())
+                .collect(java.util.stream.Collectors.toList())
         }
-        sessionIndexCache = dirMtime to list
+        val indexed = loadSessionIndex()
+        val list = if (indexed != null && indexed.map { it.id }.toSet() == fileIds.toSet()) {
+            indexed.sortedByDescending { it.id }
+        } else {
+            // 索引缺失/不同步：解析全文重建一次，并落盘供下次直接用
+            val rebuilt = fileIds.map { rawId ->
+                val pairs = runCatching {
+                    sessionChat(rawId)
+                }.getOrDefault(emptyList())
+                SessionInfo(
+                    id = rawId,
+                    title = pairs.firstOrNull { it.first == "user" }?.second?.take(24)?.replace("\n", " ")
+                        ?: "（空会话）",
+                    count = pairs.count { it.first == "user" },
+                    timeLabel = timeLabelOf(rawId),
+                    summary = pairs.firstOrNull { it.first == "user" }?.second?.take(120)?.replace("\n", " ") ?: ""
+                )
+            }
+            saveSessionIndex(rebuilt)
+            rebuilt
+        }
+        sessionIndexCache = list
         list
     }.getOrDefault(emptyList())
 
@@ -959,9 +1035,15 @@ class AgentEngine(
     fun applyDistilled(memoryPart: String, personaPart: String) {
         if (memoryPart.isNotBlank() && memoryPart != "无") {
             memoryDir.createDirectories()
-            memoryPart.lineSequence().filter { it.isNotBlank() }.forEach {
-                memoryDir.resolve("memory.md").appendTextCompat("- ${it.removePrefix("- ").trim()}\n")
+            val mf = memoryDir.resolve("memory.md")
+            // 结构化去重：已存在的同类事实更新而非重复追加
+            memoryPart.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
+                val body = line.removePrefix("- ").trim()
+                val sep = body.indexOf('|')
+                if (sep > 0) MemoryStore.append(mf, body.substring(0, sep).trim(), body.substring(sep + 1).trim())
+                else MemoryStore.append(mf, "", body)
             }
+            MemoryStore.trim(mf) // 每类保留最近 30 条，防无限累积
         }
         if (personaPart.isNotBlank() && personaPart != "无" && persona().isBlank()) {
             savePersona(personaPart)
@@ -981,6 +1063,7 @@ class AgentEngine(
                 files.forEach { Files.deleteIfExists(it) }
             }
         }
+        sessionIndexCache = null
         onChatsCleared?.invoke()
         return true
     }

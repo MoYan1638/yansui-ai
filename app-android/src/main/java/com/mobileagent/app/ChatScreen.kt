@@ -1348,6 +1348,8 @@ fun ChatScreen(
     var exportReq by remember { mutableStateOf<ExportRequest?>(null) } // 导出面板当前请求（单条或整段对话）
     var exportBusy by remember { mutableStateOf(false) } // 导出写入中（防重复点击）
     var stopping by remember { mutableStateOf(false) } // 用户点了停止，等当前轮收尾
+    var streamText by remember { mutableStateOf("") }   // 当前轮 SSE 增量文本（P2 流式输出）
+    var streaming by remember { mutableStateOf(false) } // 正在流式接收正文（与工具执行阶段区分）
     var lastTurnPrompt by remember { mutableStateOf<String?>(null) } // 上一轮纯文本 prompt（重新生成用）
     var skillOffer by remember { mutableStateOf<String?>(null) } // 分享内容疑似 SKILL.md，待确认保存为技能
     var skillUrlOffer by remember { mutableStateOf<String?>(null) } // SkillHub 安装提示词里的 zip 下载链接，待确认下载安装
@@ -1570,6 +1572,8 @@ fun ChatScreen(
      *  结束时若在后台（AppState.resumed=false）推送回复完成通知，点通知深链回会话页 */
     fun launchTurn(prompt: String, imgB64s: List<String>) {
         running = true
+        streaming = false
+        streamText = ""
         var toolSeq = 0
         val appCtx = ctxRef.applicationContext
         ChatTurnService.begin(appCtx)
@@ -1594,8 +1598,19 @@ fun ChatScreen(
                         }
                     }
                 },
+                onStreamStart = {
+                    main.post {
+                        streamText = ""
+                        streaming = true
+                    }
+                },
+                onToken = { piece ->
+                    main.post { streamText += piece }
+                },
                 onDone = { reply, rounds, tin, tout ->
                     main.post {
+                        streaming = false
+                        streamText = ""
                         items += ChatItem.Agent(reply)
                         items += ChatItem.Meta(
                             rounds = rounds,
@@ -1618,6 +1633,8 @@ fun ChatScreen(
                 },
                 onFailed = { msg ->
                     main.post {
+                        streaming = false
+                        streamText = ""
                         if (msg == "已停止生成") {
                             items += ChatItem.Agent("已停止生成", stopIcon = true)
                             engine.endTurn("（已停止生成）")
@@ -2053,13 +2070,28 @@ fun ChatScreen(
             }
             if (running) {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThinkingDots()
-                        Text(
-                            "思考中",
-                            style = MonoStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    if (streaming && streamText.isNotBlank()) {
+                        // SSE 流式：正文逐字进入临时气泡；结束时 onDone 用正式 Bubble 替换
+                        Column {
+                            Bubble(text = streamText, isUser = false)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ThinkingDots()
+                                Text(
+                                    "生成中",
+                                    style = MonoStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ThinkingDots()
+                            Text(
+                                "思考中",
+                                style = MonoStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -2292,10 +2324,7 @@ fun ChatScreen(
                                             lens(18.dp.toPx(), 18.dp.toPx())
                                         },
                                         onDrawSurface = {
-                                            drawRect(
-                                                if (darkTheme) Color(0xFF121418).copy(alpha = 0.30f)
-                                                else Color.White.copy(alpha = 0.40f)
-                                            )
+                                            drawRect(GlassTint.inputSurface(darkTheme))
                                         }
                                     )
                                 } else {

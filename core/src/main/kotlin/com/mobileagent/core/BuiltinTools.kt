@@ -129,7 +129,7 @@ class BuiltinTools(
         object : Tool {
             override val name = "memory_read"
             override val description = "读取长期记忆（跨会话保存的用户信息与项目要点）"
-            override val usage = "无需参数，直接调用；任务涉及用户个人偏好/历史约定时先读一次再行动"
+            override val usage = "无需参数，直接调用；任务涉及用户个人偏好/历史约定时先读一次再行动。记忆条目形如「分类|事实」，分类可省略"
             override val parameters = """{"type":"object","properties":{}}"""
             override fun execute(args: JsonObject): String {
                 if (!Files.exists(memoryFile)) return "（记忆为空）"
@@ -138,17 +138,35 @@ class BuiltinTools(
         },
         object : Tool {
             override val name = "memory_write"
-            override val description = "写入长期记忆。append 追加一行；replace 整体替换（谨慎）"
-            override val usage = "默认用 append 追加一条，不要轻易 replace（会抹掉全部记忆）；每次只记一条简洁事实，不要长篇大论"
-            override val parameters = """{"type":"object","properties":{"mode":{"type":"string","enum":["append","replace"]},"content":{"type":"string"}},"required":["mode","content"]}"""
+            override val description = "写入长期记忆。append 追加（同事实自动去重更新）；update 用新事实覆盖旧事实；remove_by_category 按分类清理；replace 整体替换（谨慎）"
+            override val usage = "默认 append 一条简洁事实；同一件事有新进展用 update（category + match_prefix 定位旧条目）；别用 replace（会抹掉全部记忆）。category 可选，如 偏好/项目/健康"
+            override val parameters = """{"type":"object","properties":{"mode":{"type":"string","enum":["append","update","remove_by_category","replace"]},"content":{"type":"string"},"category":{"type":"string","description":"记忆分类标签，如 偏好/项目/健康"},"match_prefix":{"type":"string","description":"update 时定位旧条目的正文前缀"}},"required":["mode","content"]}"""
             override fun execute(args: JsonObject): String {
-                val content = args["content"]!!.jsonPrimitive.content
-                memoryFile.parent?.createDirectories()
-                when (args["mode"]?.jsonPrimitive?.contentOrNull ?: "append") {
-                    "append" -> memoryFile.appendTextCompat("- $content\n")
-                    "replace" -> memoryFile.writeTextCompat(content)
+                val mode = args["mode"]?.jsonPrimitive?.contentOrNull ?: "append"
+                val category = args["category"]?.jsonPrimitive?.contentOrNull ?: ""
+                when (mode) {
+                    "replace" -> {
+                        val content = args["content"]!!.jsonPrimitive.content
+                        memoryFile.parent?.let { Files.createDirectories(it) }
+                        memoryFile.writeTextCompat(content)
+                        return "记忆已整体替换"
+                    }
+                    "remove_by_category" -> {
+                        val n = MemoryStore.removeByCategory(memoryFile, category.ifBlank { MemoryStore.DEFAULT_CATEGORY })
+                        return "已清理分类「${category}」的 $n 条记忆"
+                    }
+                    "update" -> {
+                        val content = args["content"]!!.jsonPrimitive.content
+                        val prefix = args["match_prefix"]?.jsonPrimitive?.contentOrNull ?: ""
+                        val r = MemoryStore.update(memoryFile, category.ifBlank { null }, prefix, content)
+                        return "记忆已" + if (r == "updated") "更新（覆盖旧事实）" else "追加"
+                    }
+                    else -> { // append：结构化去重写入
+                        val content = args["content"]!!.jsonPrimitive.content
+                        val r = MemoryStore.append(memoryFile, category, content)
+                        return "记忆已" + if (r == "updated") "更新（去重）" else "保存"
+                    }
                 }
-                return "记忆已保存"
             }
         },
         object : Tool {

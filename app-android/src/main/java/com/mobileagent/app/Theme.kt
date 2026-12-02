@@ -144,6 +144,36 @@ object UiSpacing {
 }
 
 /**
+ * 玻璃内部叠色令牌（P1 令牌归档）：API31+ backdrop 录制层底色 + 回退玻璃基色共用，
+ * 集中定义避免导航/输入栏各自硬编码漂移。glass() 内部叠色仍属豁免范围。
+ */
+object GlassTint {
+    /** 导航胶囊 backdrop 录制层底色（模糊采样要一层不透明底，透明度随主题） */
+    fun navContainer(dark: Boolean) =
+        if (dark) Color(0xFF121418).copy(alpha = 0.40f)
+        else Color(0xFFFAFAFA).copy(alpha = 0.46f)
+
+    /** 输入栏/附件抽屉 backdrop 录制层底色 */
+    fun inputSurface(dark: Boolean) =
+        if (dark) Color(0xFF121418).copy(alpha = 0.30f)
+        else Color.White.copy(alpha = 0.40f)
+}
+
+/**
+ * 面板玻璃材质令牌（方案第十二节 · 面板玻璃分级）：填充/棱边/顶部柔光深浅分档。
+ * 业务组件不再裸写 alpha；面板不叠加实时模糊，靠"半透明 + 顶部柔光 + 棱边"分层。
+ */
+object PanelGlass {
+    fun fillTop(dark: Boolean) = if (dark) 0.10f else 0.72f
+    fun fillBottom(dark: Boolean) = if (dark) 0.04f else 0.42f
+    fun edgeTop(dark: Boolean) = if (dark) 0.22f else 0.95f
+    fun edgeBottom(dark: Boolean) = if (dark) 0.04f else 0.30f
+    /** 顶部窄高光：玻璃"切口反光"，深色弱、浅色强 */
+    fun topSheen(dark: Boolean) = if (dark) 0.05f else 0.26f
+    val topSheenHeight = 22.dp
+}
+
+/**
  * 页面底色：整页纵向微渐变（顶部微亮、底部微沉）——
  * 玻璃要"有东西可折"，纯平色玻璃会显脏；渐变是不透明像素，玻璃照常能采到。
  * 必须画进 layerBackdrop 内部（玻璃录制层里）。

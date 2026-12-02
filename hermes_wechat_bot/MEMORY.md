@@ -893,3 +893,16 @@
 - 已落地 P0：versionCode→code 双字段回退、4 处稳定 key（消息行按 items 下标锚定/会话按 id/搜索结果按 会话#下标/只读消息按序号）、BookmarkTabs→AppEasing、删 3 处未用曲线导入、步进按钮 44→48dp、config 样例 40。
 - 未做（等用户拍板）：P1 令牌归档/会话索引/任务启停、P2 流式输出/记忆结构化、第十二节玻璃材质分级。
 - 手机无线调试端口又变：43681→46079（每次连接前扫端口已是常态流程）。
+
+## 2026-12-02 P1/P2 全量落地 (v0.9.32/191)
+- 用户拍板"都做"，把上一轮复核列出的未做项一次性落地：
+  1. **令牌归档**：GlassTint（导航/输入栏 backdrop 录制层底色）+ PanelGlass（填充/棱边/顶部柔光深浅分档）令牌入 Theme.kt；替换 Screens/ChatScreen 里 4 处 #121418/#FAFAFA 硬编码。
+  2. **面板玻璃分级**：glassPanel（Neu.kt）加顶部窄高光 drawBehind（PanelGlass.topSheen）+ 令牌化填充/棱边；不叠加实时模糊，导航/输入栏真液态玻璃完全不碰。
+  3. **会话索引**：AgentEngine 加 sidecar `_index.json`（id/title/count/timeLabel/summary），列表读索引不逐条解析 history；id 集合对不上则重建一次并落盘，兼容老安装。archiveHistory/clearAllChats 同步维护并清内存缓存。
+  4. **任务启停与状态**：CronTask 加 enabled/lastRunAt/lastStatus/lastError；CronStore.setEnabled/updateRunStatus；scheduleNext/scheduleAll 跳过停用；AgentTaskService 失败重试一次 + 记录状态；设置页加 Switch + 状态行（成功/失败色）。
+  5. **SSE 流式输出**：ModelClient.chatStream 读 event-stream 按 data: 累积 content、tool_calls 按 index 聚合并拼 arguments，返回与 chat() 同构 JsonObject（AgentLoop 工具循环零改动）；解析失败（无 httpCode）自动回退非流式，网络重试耗尽也回退；shouldCancel 每轮 readLine 检查。AgentLoop.run / AgentEngine.send 加 onToken/onStreamStart；ChatScreen 加 streamText 临时气泡。
+  6. **记忆结构化**：core 新增 MemoryStore.kt（分类|事实，append 去重更新、update 覆盖旧事实、removeByCategory、trim 每类留最近 30）；memory_write 加 category/match_prefix 与 update/remove_by_category 模式；distill 落盘改走 MemoryStore 去重。旧纯文本记忆兼容。
+- 上下文压缩早就有（AgentLoop.compressIfNeeded 预算式字符压缩 24000 触发保最近 10、tool_calls 保留、单条超大兜底，v0.8.27 修过丢 tool_calls 400）；本轮没做"真·摘要/按真实 token 窗口"，仍是占位符 + 字符粗估。
+- **签名坑**：手机装的是 release 签名包，debug APK 装不上（INSTALL_FAILED_UPDATE_INCOMPATIBLE）。以后装机直接 assembleRelease 签名包。
+- adb 坑：daemon 每次 Bash 调用会重启导致 mdns 设备丢失——必须 start-server;sleep 2;查 devices;install 全放在同一条命令里。
+- 编译：`./gradlew :app-android:assembleRelease --offline`（约 2 分钟）；debug 40MB / release R8 后 23MB。
