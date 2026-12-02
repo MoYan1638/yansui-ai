@@ -1034,19 +1034,22 @@ class AgentEngine(
     /** 把提炼结果落盘：记忆追加、人设仅在为空时写入（不覆盖用户已写的） */
     fun applyDistilled(memoryPart: String, personaPart: String) {
         if (memoryPart.isNotBlank() && memoryPart != "无") {
-            memoryDir.createDirectories()
-            val mf = memoryDir.resolve("memory.md")
-            // 结构化去重：已存在的同类事实更新而非重复追加
-            memoryPart.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
-                val body = line.removePrefix("- ").trim()
-                val sep = body.indexOf('|')
-                if (sep > 0) MemoryStore.append(mf, body.substring(0, sep).trim(), body.substring(sep + 1).trim())
-                else MemoryStore.append(mf, "", body)
+            // 落盘兜底：记忆文件被占用/IO 异常时不打断当前对话，本轮记忆丢弃下轮再提炼
+            runCatching {
+                memoryDir.createDirectories()
+                val mf = memoryDir.resolve("memory.md")
+                // 结构化去重：已存在的同类事实更新而非重复追加
+                memoryPart.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.forEach { line ->
+                    val body = line.removePrefix("- ").trim()
+                    val sep = body.indexOf('|')
+                    if (sep > 0) MemoryStore.append(mf, body.substring(0, sep).trim(), body.substring(sep + 1).trim())
+                    else MemoryStore.append(mf, "", body)
+                }
+                MemoryStore.trim(mf) // 每类保留最近 30 条，防无限累积
             }
-            MemoryStore.trim(mf) // 每类保留最近 30 条，防无限累积
         }
         if (personaPart.isNotBlank() && personaPart != "无" && persona().isBlank()) {
-            savePersona(personaPart)
+            runCatching { savePersona(personaPart) }
         }
     }
 

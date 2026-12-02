@@ -156,9 +156,14 @@ class ModelClient(private val config: ModelConfig) {
                 return doChatStream(body, onDelta, shouldCancel)
             } catch (e: ModelException) {
                 if (!e.retryable) {
-                    // 真正的 HTTP 错误（401/404/400…）按原样抛，错误文案与重试策略不变；
-                    // 仅"流格式不支持"这类解析失败（无 httpCode）回退非流式
-                    if (e.httpCode == null) return chat(messages, tools)
+                    // 解析失败（无 httpCode）或 HTTP 400：都可能是供应商不支持 stream/stream_options
+                    // 参数（国产模型、代理转发常见）——降级试一次非流式。非流式请求不带这两个参数，
+                    // 若它成功说明就是流参数问题，用户只是失去逐字效果；若它同样 400，则抛出
+                    // 非流式的错误（参数/模型名类问题，文案更准）。401/403/404 是硬错误不降级。
+                    if (e.httpCode == null || e.httpCode == 400) {
+                        return try { chat(messages, tools) }
+                               catch (ce: ModelException) { if (e.httpCode == null) throw e else throw ce }
+                    }
                     throw e
                 }
                 lastError = e

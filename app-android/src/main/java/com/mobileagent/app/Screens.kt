@@ -281,13 +281,22 @@ private fun TagChip(text: String, dim: Boolean = false, accent: Boolean = false)
         dim -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
     }
-    // 凹陷铭牌感（新拟态辅助）：技术标签像刻进面板里
+    // 凹陷铭牌感（新拟态辅助）：技术标签像刻进面板里。
+    // 固定高度 + 垂直居中 + 显式 lineHeight：MonoStyle 等宽字体无中文字形，
+    // 中文会回退到系统中文字体（行高更大），靠内容撑高会导致中/英文 chip 高度不一致。
     Box(
         modifier = Modifier
             .neuInset(RoundedCornerShape(UiRadius.Small))
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .height(22.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
-        Text(text, style = MonoStyle, fontSize = 12.sp, color = color)
+        Text(
+            text,
+            style = MonoStyle.copy(lineHeight = 14.sp),
+            fontSize = 12.sp,
+            color = color,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
     }
 }
 

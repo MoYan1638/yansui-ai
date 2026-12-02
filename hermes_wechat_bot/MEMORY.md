@@ -906,3 +906,14 @@
 - **签名坑**：手机装的是 release 签名包，debug APK 装不上（INSTALL_FAILED_UPDATE_INCOMPATIBLE）。以后装机直接 assembleRelease 签名包。
 - adb 坑：daemon 每次 Bash 调用会重启导致 mdns 设备丢失——必须 start-server;sleep 2;查 devices;install 全放在同一条命令里。
 - 编译：`./gradlew :app-android:assembleRelease --offline`（约 2 分钟）；debug 40MB / release R8 后 23MB。
+
+## 2026-12-02 MonoStyle 中英文混排 chip 高度不一致
+- 现象：技能卡片「工具授权」chips 里，"文件读写"/"记忆"（中文）比 "Python"（英文）高出一截。
+- 根因：TagChip 高度靠 内容 intrinsic height + vertical padding 撑出，没有固定高度；文字用 MonoStyle=FontFamily.Monospace 且没设 lineHeight。等宽字体无中文字形→中文回退系统中文字体，其 ascent/descent/lineHeight 比等宽英文字体大，导致同行高不同。
+- 修法：TagChip 的 Box 固定 `.height(22.dp)` + `contentAlignment=Alignment.CenterStart` + Text 用 `MonoStyle.copy(lineHeight=14.sp)`、padding 改 horizontal only。固定高度是根治，lineHeight 双保险。
+- 通用经验：凡是 MonoStyle 等宽字体混排中文又靠内容撑高的地方（模型名/端点/工具调用），都可能中英高度不齐，优先固定高度+居中或统一 lineHeight。
+
+## 2026-12-02 发布前代码审查：SSE 降级洞
+- 审查 v0.9.32 各高风险链路（流式/记忆/会话索引/定时任务/R8）：停止生成异常路径完整（send 的 catch Exception+catch Throwable 都判断 cancelRequested）；_index.json 老安装 ids 对不上自动重建正确；MemoryStore 兼容旧 `- 事实` 格式、trim 保序；R8 proguard 业务层整体 keep 覆盖新类。
+- **发现并修**：chatStream 原来只把"解析失败（httpCode==null）"降级非流式，HTTP 400 直接抛。但国产模型/代理转发常因不认 stream/stream_options 参数返回 400→用户一开流式就报 400，反而比加流式前更差。改为 400 也降级试一次非流式：成功=仅失去逐字效果，非流式同样 400 则抛非流式错误（文案更准），401/403/404 硬错误不降级。
+- 教训：给 OpenAI 兼容协议加"可选增强参数"（stream_options 等）必须假设部分供应商不认；降级判定要覆盖"参数被拒（400）"而不只是"解析失败"。
