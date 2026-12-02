@@ -922,3 +922,10 @@
 - AppUpdater：isNewer 只按 versionName 逐段数字比较，Release.code 字段解析后无人使用——update.json 的 code 写错不会导致误判更新，发布时按规范对齐即可；1.0.0 > 0.9.32 判定正确；下载残留 versionName 相等时返回 false 不会重复弹装。
 - memory_write 收紧：content 缺失原是 !! 抛 NPE（有 executeTool 兜底但文案差），改 ToolException；remove_by_category 原缺 category 会默认清「一般」整类记忆（误删风险），改为一律拒绝要求指明分类。
 - R8 assembleRelease 对最新代码构建通过；流式渲染分支（气泡+生成中 / 思考中）逻辑正确。
+
+## 2026-12-02 落地页与备案（言岁AI）
+- 用户已有：域名 moyan06.icu（腾讯云注册、已网站备案 蜀ICP备2026022208号-2）、腾讯云服务器 162.14.114.45、公安备案 川公网安备51050402000412号。App 备案走腾讯云"已有主体新增 App"，最简路径；App 名称需与桌面显示名一致，包名 com.yansui.app。
+- 落地页在 `landing/index.html`（部署于服务器站点根目录），页脚已挂双备案号；新增 `landing/privacy.html` 隐私政策页（备案必填项），内容按真实数据行为写：无账号无 SDK、Key Keystore 加密、对话仅本机、传输仅三场景（用户自配模型服务商/GitHub 更新检查/定时任务）、权限说明含 Shizuku 可选通道。
+- 落地页首屏 CTA 区加了"隐私政策"幽灵按钮 + 页脚小链接，样式与备案链接一致。
+- 备案影响评估：Shizuku 是技术通道库不收集数据，对备案/商店均无影响；love-companion（内置 AI 恋人技能，gate.json 已有 18+ 门禁）对工信部备案无影响，用户确认不上应用商店，故无商店审核风险，仅留存记录。
+- update.json 里 Release.code 字段解析后实际无人使用——更新判断只按 versionName 逐段数字比较，code 写错不会误判更新。
