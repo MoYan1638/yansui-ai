@@ -619,3 +619,257 @@
 - **对话轮保活模式定型**：UI 线程 Thread{engine.send} 裸跑会被 Android 12+ cached freezer 冻结（1-3 分钟后）。定型方案 = 发送时 ChatTurnService.begin(appCtx) 挂前台服务（dataSync type + IMPORTANCE_LOW 常驻通知），收尾 finally 里 end(appCtx)（stopService 不受后台启动限制，startService 带 action 才受限）。主动任务（AgentTaskService）同思路，任务自己管理生命周期。
 - **后台完成通知 = AppState.resumed + ProactiveNotifier**：MainActivity onResume/onPause 维护 AppState.resued（mutableStateOf object），onDone 回调里 !resumed 才推通知。通知深链双通道：EXTRA_FOCUS_SECTION（设置页区块）/ EXTRA_FOCUS_CHAT（会话页），MainActivity singleTop 让前台点击走 onNewIntent 而非叠新实例。
 - **Kotlin runCatching.getOrDefault(0L) 编译错**：签名是 (Throwable)->T，常量要写 getOrElse { 0L }。
+- **技能页快照不刷新根因**：SkillsScreen 用 `remember { mutableStateOf(engine.skills) }` 拿快照 + HorizontalPager beyondViewportPageCount=2 三页常驻 → 切走再回来 remember 不重跑，列表永远停在首进时的状态。定型修法：engine.skills 改 `by mutableStateOf`（UI 直接订阅，安装/删除/热更新全实时），外加两个重扫触发：AppScaffold 里 LaunchedEffect(pagerState.currentPage) 切到技能页时 refreshSkills()、页面 ON_RESUME 时再扫一遍（后台热更新/外部改动）。注意：`var x by androidx.compose.runtime.mutableStateOf(...)` 全限定写法无法推断泛型，必须 import 后 `mutableStateOf(emptyList())` 或显式泛型。
+
+## 2026-12-01 · UI 2.0 重设计（玻璃拟态+新拟态）
+- **装机必须走 release 签名包**：手机上装过 release 签名的包后，再装 debug 包直接 INSTALL_FAILED_UPDATE_INCOMPATIBLE（签名不匹配，覆盖安装被拒）。日常装机用 `:app-android:assembleRelease` 的产物（signing/signing.properties 已配好），别用 assembleDebug。
+- **adb 路径**：本机 adb 在 `D:/Android/Sdk/platform-tools/adb.exe`（ANDROID_HOME 未设），bash 里 `/d/Android/Sdk/platform-tools/adb.exe`。
+- **新拟态/玻璃拟态材质库**（Neu.kt）：`glassPanel(shape, tint)` 玻璃拟态卡片（半透明渐变+棱边高光，无投影——白底 shadow 渗灰线老坑）、`neuRaised`/`neuInset` 新拟态凸/凹（同色系底+渐变描边双向光影，Compose 单 shadow 只有顶光，反向光影靠 linearGradient border 模拟）。夜间新拟态弱化、玻璃主导；白天新拟态主导。
+- **主题色板 2.0**：夜间 bg #0C0E11（玻璃靠半透明白分层），白天 bg #E8EAE4 暖灰白（新拟态要求控件与背景同色系）。appBackgroundBrush 改为纵向微渐变（不透明像素，玻璃 backdrop 才采得到）。
+- **Field 自绘输入框**：BasicTextField 必须 `textStyle = ...copy(color = onSurface)` 显式给色（默认色不随主题），`onFocusChanged` 记 focused 画聚焦描边，别用 focusRequester（不需要时多余）。
+- **弹窗按钮统一（Dialogs.kt）**：AppDialog 只提供 title/text/button 插槽，改容器无法改按钮样式。批量替换 44 处弹窗按钮为共享组件 `DialogPrimary(text, enabled, danger, onClick)`（实心强调胶囊 + pressScale）与 `DialogGhost`（neuInset 幽灵）——用一次性 Python 脚本精确串替换（含多行 lambda），比逐处 Edit 稳。危险操作（删除/清空）统一 danger=true。其他 AppDialog 调用点新增时直接用这两个组件。
+- **AppDialog 超高正文**：全屏窗口 + 卡片高度封顶屏高 84%，正文槽 `Box(Modifier.weight(1f, fill=false).verticalScroll())` 才能标题/按钮固定、正文滚动（M3 AlertDialog 同款 pattern）；不加滚动时长内容会顶出屏幕。
+- **无线调试端口会变**：手机重启/重开无线调试后端口改变（39089→36463），连接被拒时先让用户重开无线调试并给新端口，别反复重试旧端口。
+
+## 2026-12-01 · 5 种弹窗语言（弹窗提示词落地 v0.9.4）
+- **弹性弹簧规格**（Motion.kt）：`OverlaySpring`=spring(damping 0.74, stiffness MediumLow) 入场带轻微过冲回弹；`ExitSpring`=spring(damping 1f, Medium) 退场无过冲。AppDialog/Popover/Sheet/Banner 统一用；reduced-motion 时 snapTo 跳过。
+- **AppDialog 弹簧化**：入场 `progress.animateTo(1f, OverlaySpring)`，scale=`0.7+0.3*p` 让过冲显弹性，但 **alpha 必须 `.coerceIn(0f,1f)`**（弹簧 overshoot >1 会渲染异常）。遮罩 alpha 同样 clamp。
+- **毛玻璃确认框**（真模糊）：`AppDialog(glass=true)` 用 `(LocalView.current.parent as DialogWindowProvider).window`，改 `window.attributes`：`lp.blurBehindRadius=26` + `lp.flags or FLAG_BLUR_BEHIND` + `lp.dimAmount=0.16f`。**`window.setBlurBehindRadius()` 在 compileSdk 里 unresolved，必须走 LayoutParams 字段**。卡片半透明 surfaceContainerLowest.copy(0.82f) + 白色棱边高光描边，shadow 去掉（白底渗灰线老坑）。7 处 danger 确认弹窗已批量注入 glass=true（Python 按括号匹配 AppDialog 块、含 `danger = true` 就插参）。
+- **SwipeUpSheet.kt**（底部抽屉）：自定义 Dialog(usePlatformDefaultWidth=false)，`onGloballyPositioned` 量内容高 → Animatable offsetY 从 height 弹到 0；拖手柄 + detectVerticalDragGestures 跟手，**drag lambda 非 suspend，用 `scope.launch { offsetY.snapTo(...) }`**（Animatable 没有 tryEmit/tryEmitTo）；松手下拉 >1/3 高度关闭否则弹回。替换了 ModelPicker 的 M3 ModalBottomSheet。
+- **Popover 锚点缩放**：运行环境浮层用 `Modifier.onGloballyPositioned{boundsInWindow()}` 记录 chip 中心到 `PopoverAnchor`，浮层也记自身窗口坐标，算 `transformOrigin=((anchorX-popLeft)/popW, (anchorY-popTop)/popH)` → 从按钮位置放大/缩回。`boundsInWindow()` 让 chip 与 Popup 内容处在同一坐标系。
+- **Banner.kt**（顶部下滑通知）：全局 `AppBanner.show(text)` + serial 计数，BannerHost 挂 MainActivity 根 Box 顶层；`AnimatedVisibility` + `slideInVertically(spring<IntOffset>)`（**slide 动画 spec 类型是 `FiniteAnimationSpec<IntOffset>`，不是 Int/Float**），LaunchedEffect(serial) delay(2000) 自动收起。ChatScreen.toast() 与技能库内置技能提示已改走 Banner。
+- **编译坑汇总**：slideInVertically 要 spring<IntOffset>；Window.setBlurBehindRadius 不可见用 attributes；Animatable 无 tryEmit，drag 用 scope.launch+snapTo；非 suspend 函数里 animateTo 要 rememberCoroutineScope().launch 包。
+
+## 2026-12-01 · 10 种高级弹窗交互（v0.9.5）
+- **档位抽屉 SwipeUpSheet 重写**：half(0.62屏)/full(0.94屏) 双档，面板顶 y = screenH - height；入场低阻尼弹簧(damping 0.68)过冲"先微起再落下"；圆角 = lerp(28→10dp, progress)、抓手 alpha 随 progress 淡出（档位间插值=同一面板扩展）；VelocityTracker 算松手 vy：>900 下甩关闭、<-900 上甩全屏、慢拖吸附最近档位(half/full)不看中间态；面板用 TopCenter + height(target) 而非 BottomCenter wrap（档位高度才有意义）。
+- **VelocityTracker**：`pointerInput` 块内 `val vt = VelocityTracker()`，drag lambda 里 `vt.addPosition(change.uptimeMillis, change.position)`，onDragEnd 里 `vt.calculateVelocity().y`（px/s，向下为正）；drag lambda 非 suspend，snapTo 用 `scope.launch{}`。
+- **背景退后 OverlayStack**（Motion.kt）：全局 depth mutableIntStateOf，AppDialog/SwipeUpSheet 用 `DisposableEffect{enter(); onDispose{exit()}}` 登记。根布局 MainActivity 读 depth>0 → animateFloatAsState 驱动 graphicsLayer scale(1-0.035f) 让底层缩小；抽屉读 `depth>=2` → 自身 scale(1-0.06)/alpha(1-0.28) 后退变暗（嵌套弹窗）。真模糊靠 dialog window `lp.blurBehindRadius=20`+FLAG_BLUR_BEHIND（API31+）——注意 dimAmount 设 0 让自绘遮罩接管，否则双层变暗。
+- **抽屉变页面 pageMode**：SwipeUpSheet 加 `pageMode:Boolean`，为 true 时 LaunchedEffect 强制升 full 档；ModelPicker 传 `pageMode = showCustom || askKeyFor!=null`，点自定义时抽屉升全屏+编辑弹窗叠加，形成"同一面板延伸成页"。
+- **成功态按钮 SuccessConfirm**（Dialogs.kt）：Animatable 0→1 文字淡出+按钮收圆(width lerp 96→42dp)、1→2 Canvas 两段线绘对勾、2→3 收起为 AppBanner.show(successText) 后 onDone 关闭；onConfirm 返回 Boolean 决定是否播放（校验失败中止）；reduced-motion 直接 show+done。落地：人设/记忆保存。
+- **编译坑**：`Stroke` 类在 `androidx.compose.ui.graphics.drawscope.Stroke` 但没有 color 参数——颜色走 drawLine 的 `brush = SolidColor(fg)`、`strokeWidth`/`cap` 命名参数（drawLine 第三位置参数是 brush 不是 style）；slide 动画 spec 是 spring<IntOffset>；Animatable 无 tryEmit。
+
+## 2026-12-01 · 抽屉卡顿与违和修复（v0.9.6）
+- **跟手别用协程**：drag lambda 里 `scope.launch { animatable.snapTo(v) }` 每帧一个协程，堆积掉帧。正解：拖动期写普通 `mutableFloatStateOf`（dragY，非 suspend 零开销），`graphicsLayer { translationY = if (dragY.isNaN()) panelY.value else dragY }` 读；松手时一次 `scope.launch { panelY.snapTo(settled); dragY = NaN }` 交回 Animatable 驱动后续动画。NaN 作"未拖动"哨兵。
+- **Animatable.value 别在组件主体读**：`val progress = (screenH - panelY.value)/...` 放主体 → 每帧重组，把整棵列表子树（20+ ModelRow）全重建。正解：进度只在 `graphicsLayer{}` / `drawBehind{}` 的绘制 lambda 内算（局部 fun progressOf(y)），绘制层读不触发重组；圆角裁剪也用 `graphicsLayer { clip=true; shape=RoundedCornerShape(...) }` 代替 `.clip(shape)`，后者 shape 变化要重组。
+- **抽屉拖拽只挂抓手区**：pointerInput 挂整个面板且 drag lambda `change.consume()` 会抢内部列表的 verticalScroll（想滚列表结果面板跟着跑=用户说的"怪"）。正解：把 detectVerticalDragGestures 只挂顶部 ~26dp 抓手区，内容区滚动完全交给调用方。
+- **drawBehind lambda 非 Composable**：里面不能读 `MaterialTheme.colorScheme.*`，颜色必须在组件主体取好存局部变量再传进去。
+- **pageMode 要能退回**：状态机加 `manualFull` 区分"pageMode 强制全屏"和"用户手动升全屏"；pageMode 撤销时仅当 !manualFull 才降回半屏，否则取消编辑后抽屉卡在全屏很怪。
+- **背景模糊随档位**：半屏 blurBehindRadius=8（底层可辨）、全屏=20（强退后），别全程 20。
+
+## 2026-12-01 · 抽屉拖动底层空白修复（v0.9.7）
+- **窗口级 blurBehind 是拖动空白+卡顿元凶**：Dialog 窗口开 `lp.blurBehindRadius` + `FLAG_BLUR_BEHIND` 做背景模糊，拖动抽屉时窗口内容每帧 invalidate，国产 ROM 上模糊合成跟不上 → 底层渲染成空块（用户反馈"拖动时下面空的，拖完才出现"），且全屏实时模糊很吃性能。正解：**把模糊从窗口级挪到底层页面自身**——MainActivity 根 Box 的 graphicsLayer 里按 OverlayStack.depth 加 renderEffect 模糊，只在开/关那一刻重算，拖动面板时 depth 不变 → 不重算、不空白。窗口 dim 置 0，层次感交给自绘遮罩 + 底层模糊。静态确认框（AppDialog glass=true）的窗口模糊可保留（不拖动，不会空块）。
+- **Compose renderEffect 正确 API**：`graphicsLayer { renderEffect = androidx.compose.ui.graphics.BlurEffect(rx, ry) }`——是顶层函数 `BlurEffect(radiusX, radiusY, edgeTreatment=TileMode.Clamp)`，**不是** `RenderEffect.createBlurEffect(...)`（不存在），也不是 `android.graphics.RenderEffect`（类型不匹配，Compose 要自己的 `androidx.compose.ui.graphics.RenderEffect`）。API<31 会自动 ignored，但保险起见用 isRenderEffectSupported() / SDK_INT 判断。
+- **无线调试端口会变**：连不上（10060 超时）就让用户重开无线调试给新端口，别反复重试。
+
+## 2026-12-01 · 抽屉拖动下方空白真根因（v0.9.8）
+- **误诊经过**：用户反馈"上滑到一半下面空、拉到全屏下面空"，先误判为背景模糊合成 → 改 renderEffect（无害但没解决）；再误判为滚动容器高度 → 其实都不对。**真根因**：抽屉面板用了"固定档位高度 targetHeight + translationY 平移整块"的模型，拖动只改 Y 位置不改高度 → 面板底边跟着上移离开屏幕底部，下方露出空白；拉到全屏时顶边到顶但高度还是半屏，下面自然全空。
+- **正解**：面板高度必须实时 = 屏幕高 − 顶边位置（screenH − drawnY），底边永远贴屏幕底，上滑时面板"长高"露出更多内容。关键：**高度要在 `Modifier.layout { measurable, constraints -> val h=(screenH-y).toInt(); measure(constraints.copy(minHeight=h,maxHeight=h)); layout(w,h){ place(0, y.toInt()) } }` 的 layout 阶段算**，读 dragY 不触发重组（放组件主体读会每帧重建整张列表又卡）。graphicsLayer 里只做 scale/alpha/圆角裁剪，不再设 translationY（位移交给 layout 的 place）。
+- **教训**：抽屉交互先分清是"整块平移"还是"底边固定、顶边拉伸"——底部抽屉必须是后者。用户说"下面空"先量面板实际渲染高度 vs 顶边位置，别急着怪模糊/滚动。
+- **装机**：adb daemon 在每条 Bash 命令间会重启、mDNS 设备串（adb-e5472db1-..._tcp）会丢，必须单条命令内 start-server→轮询 devices 拿串→install 一次做完。
+
+## 2026-12-01 · 模型页书页叠放双页签（v0.9.8 后续）
+- **需求演化**：用户要把顶部「纯文本/多模态」FilterChip 改成整行书签。经 5 轮画图确认：① 不是凸起小书签，② 选中页与下面整页视角上是一体的，③ 是两页纸叠放、选中页盖住未选中页、中间斜切过渡，④ 转角不能尖角要圆弧，⑤ 未选中页的标签头要跟它自己那页连着（有一整页被盖住、从边缘露出一条），不是孤立的圆。
+- **落地 BookmarkTabs.kt `BookmarkTabPage`**：Canvas Path 画两层——底层页(backPagePath，标签头在右、被盖住)+前景页(frontPagePath，标签头在左、右上角「圆弧→斜切→圆弧」)。切换第二项用 `withTransform{ translate(left=w); scale(-1f,1f) }` 整组水平镜像（**scale 无 pivotX/pivotY 参数，镜像要用 translate+scale 组合，x→w−x**）。文字用普通 Text 放两个等宽点击热区，不参与镜像、只换颜色字重。两个 Path 在 `drawPath(... color=..., style=Stroke(...))` 描边。
+- **Compose Path API 坑**：`quadraticBezierTo` 已 deprecated，改用 `quadraticTo`（只是警告不影响编译）。`withTransform` 的 `scale(scaleX,scaleY)` 没有 pivot 参数。
+- **环境排障（重要）**：① adb daemon 每条 Bash 命令后被回收，connect/start/截图必须单条命令内 connect 完立刻执行；② 无线调试端口会变，连不上时**用 Python 并发 socket 扫端口**（ThreadPoolExecutor max_workers=800，`socket.create_connection(timeout=0.35)` 探 30000-65535）比 adb mdns 可靠——本次扫到 43681（旧 39089 已失效）；③ `adb exec-out screencap -p > 本地文件` 截屏，不要用 `adb shell screencap /sdcard/x` 再 pull（Git Bash 会把 /sdcard 路径转换成 D:/WorkBuddy/... 导致失败）；④ 截图落最近任务/通知栏时，先 `input keyevent 3`(HOME) 再 force-stop+monkey 干净启动。
+- **状态**：BookmarkTabs.kt 已接入 ModelPicker.kt，release 编译通过，APK 34MB 装到实机(com.yansui.app, v0.9.8/167, 设备 24129PN74C)。未自动点开模型页确认视觉（悬浮通知遮挡+自动点击定位难），待用户实机打开反馈。0.9.0-0.9.8 均未发 GitHub release、update.json 停在 0.8.121，等实测后统一发。
+
+### v0.9.8 书页标签实机翻车修正（同日续）
+- **实机翻车两症状**：① 切到「多模态」时书页形状整个消失只剩普通文字；② 斜切处出现突兀灰色三角、描边交错。
+- **根因1（致命）——画布镜像顺序反了**：`withTransform{ translate(left=w); scale(-1f,1f) }` 的变换是「后调用先作用于坐标」——先 translate 再 scale 等价于 x → x+w → −(x+w)，把前景页整个画到负坐标（画布外），所以切第二项时前景页消失。正解：**不用画布变换做镜像，改在 Path 生成阶段用 `mx(x)= if(mirrored) w-x else x` 逐点翻转**，纯函数、不踩矩阵顺序坑。若一定要画布镜像，顺序应反过来 `scale(-1f,1f); translate(left=w)`。
+- **根因2——底层页标签头起点太靠右(t0.64w)**：斜切缺口（前景页 cutA→cutB≈0.47w~0.60w）下方露出的是空背景而非底层页纸，形成灰三角。**正解**：底层页标签头起点(0.44w)必须 <= 前景页斜切终点(0.60w)，让缺口透出底层页；两者几何要算过再写，别拍脑袋。
+- **根因3——底层页太灰**：backFill 从 surfaceContainer(高) 降到 surfaceContainerLow/Container（只沉半档），描边 alpha 也降(0.42)，避免露出区像贴灰片。
+- **露边**：reveal=12dp，前景页宽度=w−reveal 且按选中方向左右偏移，露出底层页侧边，内容 Column 同步加对应方向的 padding。
+- **经验**：复杂自定义 Shape 的镜像/叠放，先用 Python 把关键路径点坐标算出来核对「重叠区/露出区」，再落到 Path；画布 scale 镜像的坐标顺序是高频坑。
+
+### 书页标签「斜切转角歪扭」修正（build134）
+- **症状**：实机看斜切分隔线两端转角"歪歪扭扭"、斜线像被掰了一下。
+- **根因（几何，非审美）**：
+  1) 旧代码弧1 `quadraticTo(topEnd+arc,0, cutA, r*0.7)` 的控制点只沿水平方向偏 x，导致弧末端切线斜率≈2（63°），而斜线斜率≈0.51（27°）——**弧与斜线不相切，连接处是折角**；弧2 起点切线45°对斜线27°，又一处折角。三处方向突变 = 视觉"扭"。
+  2) 底层页斜边 `(bodyX_back,tabH)→(topStart,r*0.6)` 斜率1.53，前景斜边斜率0.70，**两条斜边不平行会交叉**，交叉处露出灰三角。
+- **修法（G1 相切几何）**：统一斜切角 theta=32°，ux=cos,uy=sin。
+  - 前景弧1：C1=(topEnd+a, 0)(在水平线上)→ P2=C1+b*(ux,uy)（终点切线沿斜线）；斜线 P2→P3；弧2：C2=P3+c*(ux,uy) → P4=C2+(d,0)=bodyX（终点切回水平）。切线角序列 0/32/32/32/0° 全连续。
+  - 底层页斜边用**同一 theta 平行**：topStart=w*0.44，bodyX_back=topStart+tabH*ux/uy；且 topStart < 前景 P2x，全程被前景填充盖住 → 斜切缺口透出底层纸面、无交叉灰三角。
+  - 参数 a=d=r(水平切入/切出)，b=c=r*0.55(沿斜线弧长)，cutLen=(tabH-c*uy-b*uy)/uy。
+- **验证**：Python 先算关键点+切线角再落 Path（0/32/…/0° 连续、两斜边 y=0/42 处间距 12.3/18.7px 不交叉）。
+- **经验**：Compose 自定义 Shape 里"弧+直线"相接，必须让弧端切线方向 = 直线方向（二次贝塞尔控制点放在切线上），否则 G1 断裂必有折角；多条轮廓叠放优先保证"平行且一条被另一条完全盖住"，比给尖角补圆省事且不会交叉。
+
+### 书页标签：去点击黑影 + 切换动画（build135）
+- **点击"块黑影"根因**：`Modifier.clickable{}` 默认 indication = LocalIndication(M3 ripple)，在 42dp 高的标签热区矩形上被裁成一块深色圆斑，浅色玻璃底上很显眼。**修法**：`clickable(interactionSource = remember { MutableInteractionSource() }, indication = null){}`，反馈交给选中态颜色+书页动画本身。
+- **切换动画实现（关键）**：不要用「坐标 lerp(x, w-x, t)」做镜像——t=0.5 时所有 x 塌到 w/2，整页瞬间塌成竖线。正解是**参数化斜切两端点**：
+  - `sign = 1-2t`，`center = w*(0.535-0.07t)`，`span = w*0.08`；`ax=center-span*sign`(顶边起点)、`bx=center+span*sign`(主体顶边终点)。
+  - t=0：ax<bx 右倾(~31°)；t=0.5：ax=bx 竖直；t=1：ax>bx 左倾（镜像）。全程形状连续、不塌陷。
+  - 斜切两端圆角用**控制点落在顶点**的二次贝塞尔：`lineTo(顶点-退距) → quadraticTo(顶点, 顶点+方向*退距)`，进入/离开切线正好沿两边，天然 G1 相切无折角；退距 `min(r, len*0.42)` 防重叠。
+  - 底层页用同一 cutPoints 但 `bias = -0.028*w*sign`（负偏置），保证斜边始终落在被前景覆盖的一侧→两条斜线不交叉、无双线。
+- **性能**：`Animatable` 的 value 只在 `Canvas{}` 的 draw lambda（drawBehind）里读，只触发 invalidateDraw 不触发重组；不要放到 Composable 主体读（会每帧重组）。文字色用 `animateColorAsState` 跟随。
+- **状态**：build135 装机，两态实机截图正常（t=0 右倾、t=1 镜像），点击无水波纹。
+
+### 书页标签「页签位置不跟选中项走 + 底层页左边断口」修正（build138）
+- **症状（用户实机反馈）**：选「多模态」时内容对、但书页页签仍在「纯文本」那侧；底层灰页左侧矮一截、从标签下沿才开始，顶上像是缺了一块。
+- **根因1（镜像只翻了一半）**：旧 `cutPoints` 只把斜切两端点坐标按 t 翻转（ax→大、bx→小），但 `frontPagePath` 的**绘制顺序没变**（仍是「顶边从左侧起 → 斜切 → 主体顶边向右」）。端点翻了、轮廓遍历顺序没翻，得到的仍是「页签在左」的形状，只是斜切角度变了。→ 选中态与页签位置永远错位半页。
+  正解：**镜像要整条轮廓跟着翻**，写成两份独立完整路径（页签在左 / 页签在右），不要只翻端点：
+  - 页签在左：`moveTo(r,0) → 顶边向右到 a → 圆角 → 斜切 ↓右下到 b → 圆角 → 主体顶边向右 → 右侧 → 底 → 左边贯通到顶`。
+  - 页签在右：`moveTo(r,tabH) → 主体顶边向右到 b → 圆角 → 斜切 ↑右上到 a → 圆角 → 顶边向右 → 右侧 → 底 → 左边只到 tabH`。
+  （页签在右时左边缘只从 tabH 起，所以左半边上面要靠底层页补满，见根因2。）
+- **根因2（底层页断口）**：底层页原来画的是「带标签头的形状」，标签头在被盖的一侧，于是**露出的那条窄边只从标签下沿开始**，标签行高度里露出的是背景 → 看起来「左边矮了一截」。
+  正解：底层页直接画**整页圆角矩形**（`drawRoundRect`）。它的标签头本来就被前景页完全盖住、根本看不见，用整页矩形才能让露出的窄边从顶边一路贯通到底，永不断口。
+- **验证方式（可复用）**：`adb exec-out screencap` 后**用 Python 采样像素 RGB 判定前景/底层**——frontFill=surfaceContainerLowest(247,248,244)、backFill=surfaceContainerLow(241,242,236)，差值仅 6 级，肉眼在缩略图上看不出对错，但采样能精确判定哪一侧是前景页、窄边是否贯通（逐 y 采样 x=58/70/85 全部是 backFill 即贯通）。斜切方向也可用「找 F→B 边界随 y 的漂移」量化。
+- **状态**：build138 装机，两态实机采样确认正确（页签跟随选中侧、底层窄边贯通、斜切镜像方向一致）。
+
+### v0.9.9 · Banner 挪到底部 + 技能页留白渐隐 + 描述折叠
+- **Banner 位置**：原来挂 `Alignment.TopCenter`，而 Activity 是 `enableEdgeToEdge()` —— 根容器是满屏画布，通知会被画到状态栏底下被压住看不见。现在改为 `Alignment.BottomCenter`，并在 Banner 内 `navigationBarsPadding().padding(bottom = 72.dp)`（72dp 让开底部标签栏），入场/出场换成 `slideInVertically{ it }` / `slideOutVertically{ it }`（从下往上），停留 2.6s。
+- **列表顶部渐隐**：`Box(weight(1f)).graphicsLayer{ compositingStrategy = Offscreen }.drawWithContent{ drawContent(); drawRect(verticalGradient(Transparent→Black), size=w×22dp, blendMode = DstIn) }`。要点：**DstIn 必须配 Offscreen**，否则 DstIn 会在窗口画布上把底下所有内容（含页面背景）一起擦成透明；效果是把列表自身顶部擦淡，融进背后背景，滚动时卡片不再硬切。搜索框与列表之间补 10dp 间距。
+- **技能描述折叠**：默认 `maxLines = 3` + `TextOverflow.Clip`，用 `onTextLayout { hasVisualOverflow }` 判断是否真溢出（短描述不给箭头）；折叠时同样用 Offscreen+DstIn 把最后 20dp 擦淡（比盖色块干净，卡片是玻璃底），右侧 26dp 圆点里放 KeyboardArrowDown/Up 切换全文。
+- **删除反馈**：`engine.deleteSkill()` 的 Boolean 返回值以前丢弃，现在成功 `已删除「x」`、失败 `删除失败：任务执行中不可删除，或技能目录已不存在`，都走 AppBanner（底部）。
+- **状态**：0.9.9 / versionCode 168 编译通过并装机。0.9.0–0.9.9 仍未发 GitHub release，update.json 停在 0.8.121。
+
+### v0.9.10 · 技能列表顶部渐隐把首张卡片"裁平"的修正
+- **症状（实机）**：技能页第一张卡片（love-companion）顶端被擦掉、圆角消失，头顶变成一条直线，看着像被裁了一刀，还多出一块空白。
+- **根因**：顶部渐隐是**常驻**的 `drawWithContent { drawRect(DstIn, 高度 22dp) }`，而列表 `contentPadding(top = 2.dp)` —— 首张卡片顶端整段（含圆角）正好落在这 22dp 蒙版里，被 DstIn 擦成透明。渐隐本身没错，错在「静止状态也在擦」。
+- **修法**：
+  1) 用 `derivedStateOf { firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 1 }` 门控，**只有列表真的滚动后才启用**（同时 `compositingStrategy` 在 Offscreen/Auto 之间切换，静止时不额外开离屏层）；
+  2) 渐隐强度按滚动量线性长出来：`strength = (scrolledPx / fade).coerceIn(0,1)`，蒙版末端色 `Color.Black.copy(alpha = strength)`，避免刚滚 1px 就"啪"地切掉一块；
+  3) 搜索框与列表间距 10dp → 14dp，给足呼吸空间。
+- **经验**：**任何贴边渐隐/蒙版都要考虑"静止首屏"**——蒙版吃掉的是内容本身而不是背景，首屏内容一进蒙版区就等于被裁剪。要么门控到滚动后，要么让首项 `contentPadding >= 蒙版高度`。
+
+### v0.9.11 · 技能列表顶部「留白也要一点渐隐」
+- **需求**：v0.9.10 把渐隐门控到滚动后，静止时留白变成死白、和卡片之间是硬边；用户要留白段"有一点点渐隐"。
+- **做法**：不再门控，改**常量底噪 + 滚动叠加**：`strength = rest + (1-rest) * (scrolledPx/fade)`，`rest = 0.30`，`fade = 15dp`；蒙版末端色 `Black.copy(alpha = strength)`。
+  - 关键参数关系：卡片顶部在列表坐标 y = `contentPadding.top`。留白 16dp + padding 6dp ⇒ 卡片顶边在 y=6dp，此时蒙版 α = 0.30*6/15 = 0.12（只有 12% 被擦，圆角形状仍完整），到 y=15dp 才到 0.30 上限，刚好落在卡片顶边内侧 9dp 内、标题行之前——所以是"边缘柔化"而不是"顶端被裁"。
+  - 满强度常驻（α=1）才是上次"头顶变直线"的原因；只要**上限压到 0.3 左右、且渐变终点不超过卡片内 10dp**，视觉就是柔和淡出，形状不会被吃掉。
+- **经验**：贴边渐隐的"柔和度"由两个量共同决定——峰值 α（决定擦多狠）和渐变高度相对首项位置的偏移（决定擦到哪）。要"若有若无"就降峰值，不要靠缩高度。
+
+### v0.9.12 · 顶部渐隐语义搞反（把"渐隐"做成"裁剪"）的修正
+- **症状**：v0.9.11 的顶部渐隐看起来仍是硬切，用户明确说"我要做的是渐隐，不是裁剪，是和下面文字描述一样的渐隐"。
+- **根因（关键认知）**：`BlendMode.DstIn` 里**蒙版 alpha 是「保留量」不是「擦除量」**。v0.9.11 写了 `0f to Transparent, 1f to Black.copy(alpha = 0.30f)`，本意"只淡 30%"，实际结果是渐隐末端只保留 30%（擦掉 70%），越往下越接近全透明 → 卡片顶端被整段吃掉，看起来就是裁剪。
+- **正解**：跟卡片内描述文字的折叠渐隐用同一套：`0f to Color.Transparent, 1f to Color.Black`（alpha 0 → 1），高度 20dp，从列表顶边往下画。顶端完全淡出、往下 20dp 内恢复实心，卡片顶边是以渐变方式"溶进"留白，圆角与标题都还在。
+- **配套**：列表 `contentPadding(top = 2.dp)`，搜索框与列表间留 16dp —— 渐变起点落在留白里，掺进卡片的只有约 18dp，正好在标题行之前收实。
+- **经验（写下来避免再犯）**：`DstIn` 蒙版 = "矩阵乘法式裁剪"，alpha 全程都必须**从 0 连续升到 1**；想"更淡"只能缩短渐变高度或把渐变挪到内容之外，**绝不能靠把末端 alpha 调小**。同理 `SrcIn/SrcOut` 也是这种"alpha 即结果 alpha"的语义。
+
+### v0.9.13 · 顶部渐隐"看不出来"的原因（白对白）与带长修正
+- **症状**：0.9.12 语义已改对（0→1 渐变），用户仍说"没看出来有渐隐"。
+- **根因（视觉物理，非代码错）**：技能卡片底色（surfaceContainerLowest≈247,248,244）和页面背景都是**近白色**，白对白的淡出里能体现差异的只有边框细线和极小色差；之前渐变带仅 20dp，卡片顶边在带内只占 ~18dp，过渡太短太弱，视觉上等于没有。
+- **修法**：① 渐变带拉长到 36dp；② 整体上探 12dp（`topLeft = Offset(0, -12dp)`）进留白区——卡片顶边（距列表顶 2dp）落在渐变前半段（α≈0.39），从留白里"溶"出来；1.0 实心点落在卡片顶边内侧约 12dp、标题行之前，标题不被洗淡。滚动时内容在顶部 24dp 内逐渐消失，过渡明显。
+- **经验**：近白背景上的"渐隐"效果强度 ≈ 内容与背景的对比度 × 过渡带长度。低对比内容必须加长过渡带才能被肉眼感知；带子长度不够时再正确的 0→1 渐变也"看不见"。
+- **状态**：0.9.13 / versionCode 172 装机。
+
+### v0.9.14 · 搜索框-列表间距收窄 + 渐隐压进留白
+- 搜索框与列表间距 16dp → 8dp；渐隐带从上探 12dp/36dp 收为上探 8dp/28dp：卡片顶边（距列表顶 2dp）在渐变前半段（α≈0.36）从留白里溶出来，1.0 实心点在卡片顶边内侧约 12dp、标题行之前。间距和渐隐带长度是联动的——留白越窄，上探量和带长按同比例收，实心点始终压在标题行之前。
+- **状态**：0.9.14 / versionCode 173 装机。
+
+### v0.9.15 · 列表顶部渐隐结构重做（渐隐带=留白本身，contentPadding 对齐）
+- **用户反馈**：间距还能再收、渐隐"完全没做"，要的是**组件（标题/标签/边框）**在搜索框下方溶解，不是卡片边缘柔化。
+- **旧结构缺陷（认清）**：渐变带负偏移"上探"进留白，0 点悬空 → 列表顶端（裁切线）保留 ~29% 半透明残影 = "硬切 + 淡影"；且首卡顶边静止时落在带内被擦。视觉上永远读不出"渐隐"。
+- **正解（标准 pattern）**：**渐隐带 = 搜索框下那段空间本身**，三个量锁死联动：
+  1. 删除 Spacer，不留额外空隙；
+  2. 渐变从列表顶端 y=0 开始，alpha 0 → 1，高度 20dp（与卡内描述渐隐同高），**禁止负偏移**；
+  3. `LazyColumn contentPadding.top == 带高(20dp)` —— 静止时首卡顶边正好落在带底（alpha=1 处），边框圆角完整、标题实心；滚动时组件在带内从实到无溶解，到顶端已完全消失，无残影无硬切。
+- **经验**：贴边渐隐想要"组件消失"的观感，必须保证「裁切线处 alpha=0」+「首项静止位置在带外」。contentPadding.top = 带高 是让这两者同时成立的唯一对齐关系；任何"上探/负偏移"都会在裁切线留残影。
+- **状态**：0.9.15 / versionCode 174 装机。
+
+### v0.9.16 · 渐隐带加长 + 前缓后陡曲线
+- 带高 20→30dp（contentPadding.top 同步 30dp，静止时首卡仍在带外）；曲线加中间站 `0.55f→alpha 0.42`，溶解提早开始、靠近顶端加速消失，拉长可感知的过渡距离。**带高 = 静止留白**，二者是同一根轴，"更明显的渐隐"和"更小的间距"天然互斥，调参时要点明这个 trade-off。
+- **状态**：0.9.16 / versionCode 175 装机。
+
+### v0.9.17 · DstIn 蒙版在 LazyColumn 容器上不渲染 → 换同色幕布
+- **决定性证据**：同一设备上，卡内描述文字的 DstIn 渐隐正常渲染，而列表容器的同款 `graphicsLayer(Offscreen)+drawWithContent+DstIn` 完全不生效（用户截图：标题被直线裁断、无任何渐变）。多轮调整 alpha 曲线/带长/偏移均无效——问题不在参数，在机制。
+- **最终方案（必然生效）**：放弃蒙版，在列表 Box 内 LazyColumn 之上叠一个「同色幕布」：`fillMaxWidth().height(30dp).align(TopCenter)` + `drawBehind` 画 `curtain → curtain.copy(alpha=0.45)@0.55 → alpha 0` 的竖直渐变。纯 SrcOver 绘制，无离屏层、无 BlendMode，不存在失效模式。contentPadding.top(30dp)==幕布高，静止时首卡完整在幕布下；滚动时组件被底色逐渐覆盖、到顶端完全融入背景，观感与文字淡出一致。
+- **幕布取色**：页面底色是微渐变（浅 ECEEE8→E4E6DF / 深 0E1115→0A0C0F），幕布取渐变顶端色，与幕布位置的实际底色误差 ≤3/255，无接缝。
+- **经验**：**当"同款机制在小元素上正常、在大容器上失效"时，先止损换等价机制，别在失效机制上调参**——参数怎么调都不会让不渲染的蒙版出现。底色幕布是渐隐的可靠替身，代价是幕布色需与底色对齐（微渐变背景下误差不可见）。
+- **状态**：0.9.17 / versionCode 176 装机。
+
+### v0.9.18 · 搜索框与渐隐区之间加干净间隔
+- 用户反馈：幕布渐隐有了，但内容消失点紧贴搜索栏底边，没有呼吸间隔。
+- 结构改为三段：搜索框 → **10dp 干净底色间隔**（Spacer，渐隐不覆盖）→ 20dp 幕布渐隐区 → 首卡（contentPadding.top=20dp）。滚动时内容在幕布内消失，消失点距搜索栏 10dp；静止总留白 30dp 不变（10 间隔 + 20 渐隐区）。
+- **经验**：渐隐区顶端（alpha=0 处）就是内容"消失点"，它必须与搜索栏隔开一段干净底色，否则内容贴着搜索栏蒸发，观感是"间隔没了"。
+- **状态**：0.9.18 / versionCode 177 装机。
+
+### v0.9.19 · 幕布直线接缝根因：固定取渐变顶端色 → 按位置插值取色
+- **直线根因**：幕布固定用页面渐变的顶端色（ECEEE8），但幕布实际位于屏幕约 1/3 处，该处真实底色已向底色端偏移 2~3 个色阶——**大面积纯色上 2~3/255 的阶差就是一条可见直线**（之前判断"≤3 级肉眼不可见"是错的：均匀色域里的阶差比纹理中明显得多）。
+- **修法**：`onGloballyPositioned { curtainY = it.positionInRoot().y }` 拿幕布在窗口里的实际位置，`lerp(bgTop, bgBottom, curtainY/screenH)` 插值出本处底色作为幕布基色——幕布顶边与背景精确同色，接缝消除。
+- **同时加强**：幕布 20→24dp，曲线 0f→1 / 0.4f→0.72 / 0.75f→0.30 / 1f→0（上半段维持高覆盖、下 1/3 释放），溶解过程更明显。
+- **经验**：**任何"与背景同色的覆盖物"都必须按自身位置从背景渐变里实时插值取色，不能取固定端点色**；且色阶差在均匀大面积上的可见阈值远低于直觉（2~3/255 即可见）。
+- **状态**：0.9.19 / versionCode 178 装机。
+
+### v0.9.20 · 聊天消息列表顶端同款渐隐幕布
+- 聊天消息区 LazyColumn 自带 `.background(appBackgroundBrush())`（玻璃采样层），渐变从列表顶端开始 → 顶部幕布直接取渐变顶端色（浅 ECEEE8 / 深 0E1115）即与背景无缝，无需技能页那套按位置插值（技能页背景画在页面根上、幕布悬在渐变中段才需要插值）。
+- `contentPadding.top` 8→24dp 对齐幕布高，静止时首条消息完整在幕布下方；上滚时消息被底色覆盖消失。幕布画在消息 Box 内、底部渐隐遮罩之后，24dp 高、四段曲线（1/0.72/0.30/0）。
+- 注意：幕布是 LazyColumn 的兄弟节点，不进 `layerBackdrop` 采样层——底部输入条玻璃采到的仍是未渐隐内容（合理，玻璃在底部）。
+- **状态**：0.9.20 / versionCode 179 装机。
+
+## 2026-12-01 设置分类重组 (v0.9.21/180)
+- 设置分类从 5 组拆成 6 组：技能更新从「系统与权限」移出、应用更新从「更新与自动化」移出，两者合并为「软件更新」；余下定时任务+每周回顾单列为「自动化」。
+- 重组技巧：Compose 里各 section 本是独立 `if (section == N)` 块，同一 N 可以拆成多个 if 块放在文件不同位置——不用搬大段代码，只需移动 if 边界即可重分组。
+
+## 2026-12-01 教程弹窗文字漏出 (v0.9.22/181)
+- 现象：API 开通教程弹窗里介绍文字从卡片缝隙漏出来。
+- 根因：自绘 AppDialog 的 text 槽是 **Box**（子组件叠放），不是 M3 AlertDialog 的 ColumnScope——text 里传多个兄弟节点会重叠。ApiGuideDialog 直接放了 Text + LazyColumn 兄弟对，介绍文字被列表压住。
+- 修复：调用处包一层 Column。排查了全部 AppDialog 调用点，其余均已 Column 包裹。
+- 教训：自绘容器替换 M3 组件时，槽位的 scope 语义（Box=叠放 / Column=竖排）必须与原组件一致，或在注释里显式标注。
+
+## 2026-12-01 步进器图标消失 (v0.9.23/182)
+- 现象：轮数上限 +/- 按钮只剩空壳方块、数值文字不居中。
+- 根因：OutlinedButton 固定 44×44 但没清 contentPadding——M3 默认左右各 24dp 内边距，内容区被挤成 0 宽，22dp Icon 被 size() 强制后又被父约束 coerce 归零。
+- 修复：contentPadding = PaddingValues(0.dp)；文字改 weight(1f) + textAlign.Center 占满两按钮之间并居中。
+- 教训：方形图标按钮必须 contentPadding 清零（或直接用 IconButton），M3 默认内边距按文字按钮设计。
+
+## 2026-12-01 工具轮数挪位 (v0.9.24/183)
+- 用户指出：模型卡片里 BASE URL/MODEL/Key 都是按厂商独立的，全局的 maxRounds 混在里面语义不一致。
+- 处理：轮数上限整体挪到「对话与记忆」页（SectionLabel"工具轮数"），全局设置归全局分组；同时改为点加减立即 saveConfig 生效（原方案依赖同页「保存」按钮，挪页后断链）。
+- 细节：即时保存按 engine.config 已落盘的值存，不带上模型卡片里未按「保存」的草稿，避免误提交。
+
+## 2026-12-01 版权行落位 (v0.9.26/185)
+- 用户问 "© 2026 言岁AI" 放哪合适：先给位置建议不改，用户确认后实施。
+- 落位：关于言岁AI 面板（设置主页介绍卡入口）信息键值行（版本/官网）下方，11sp 弱化色小字。版权惯例位置就是"关于"，不占其他页面空间。
+- 版本号小坑：Edit 前若没重新 Read，versionCode 可能已被上一轮顺手改过（184 已存在），报 old_string 不匹配时先 Grep 当前值再改。
+
+## 2026-12-01 v0.9.26 发版（gh release API 通道）
+- git push 依旧 502（代理只放行 api.github.com/uploads.github.com，github.com git 端点拒），沿用既定流程：本地攒提交，gh release create 发版+传 APK，gh api PUT 单文件更新 update.json。
+- update.json 升级点：新增 "code" 键（AppUpdater.fetch 实际读它，旧文件只有 versionCode 导致 code 恒 0）；新增 "apk_mirror" 直连 GitHub（fetch 支持 apk_mirror 备源，旧文件没配，镜像主源挂了就没得切）。
+- 本地 main 领先远端 54 提交（0.9.0→0.9.26 全部未推），代理恢复后需 fetch+rebase 补推；远端历史停在 af5068d (v0.8.89)。
+
+## 2026-12-01 v0.9.26 自查优化
+- 仓库卫生：13 个 build*.log 误入库已 git rm --cached，.gitignore 补 *.log 与 _*.png（调试截图，本机留档不入库）。
+- 渐变端点色四处硬编码（Theme/Screens/ChatScreen）抽成 BgTopDark/BgBottomDark/BgTopLight/BgBottomLight 公共常量，防幕布与页面渐变漂移出接缝。
+- AppDialog 正文槽签名改 @Composable ColumnScope.() -> Unit 并内部包 Column：把"多个兄弟节点会叠放"的坑从类型上根治（无需调用处记得包 Column，向后兼容无 receiver 旧写法）。
+- 复查确认：设置 6 个分区索引映射正确（section 1/5 各拆两个 if 块同 key 无冲突）；maxRounds 是 SettingsScreen 顶层单状态两分区共享，无跨页覆盖问题；Banner 串号重置计时（LaunchedEffect(serial)）正确。
+- 同版本号重打包 install -r 覆盖装机（无可见行为变化，不发新 release）。
+
+## 2026-12-01 v0.9.26 性能/体积优化（待真机验证）
+- **R8 压缩**：release 原来没开 minify，dex 32MB / APK 33MB。开 isMinifyEnabled+shrinkResources + 保守 keep 规则（proguard-rules.pro：core+app 业务层整体保留、kotlinx.serialization 补底、JNI native 方法、枚举 values）→ APK 22.1MB（-33%）。更大压缩率需要放开业务层 keep，风险大不做。
+- 坑：produceReleaseComposeMapping 任务要拉 compose-group-mapping:2.4.10，阿里云镜像没有 → 落到 google()/mavenCentral，走 ~/.gradle/gradle.properties 的 systemProp 代理——里面写死 127.0.0.1:7897 早已失效。改成当前会话代理 65448 后成功。**注意：该端口是会话级的，下次构建若失败先 env | grep HTTP_PROXY 同步端口**。
+- **displayRows 缓存**：ChatScreen 消息列表 buildDisplayRows 是 O(n) 分组扫描且在 LazyColumn content lambda（非组合上下文）里，每次重组全量重算。提升到组合体 remember(items) 缓存（key=SnapshotStateList 结构相等，列表变了才重建）。教训：remember 不能放进 LazyColumn 的 content lambda（LazyListScope 非 @Composable）。
+- R8 试验包已装机（versionName 仍 0.9.26，与已发布 release 的 APK 不同），待用户冒烟：重点测技能加载/Python/备份/序列化路径。mapping.txt 39MB 在 build/outputs/mapping/release/，发版归档用于崩溃还原。
+- 遗留优化项（未做）：AgentEngine.initialize() 在 onCreate 主线程跑（extractSkills+loadHistory+loadStream 全是磁盘 IO），冷启动可优化，但 UI 依赖同步就绪状态，需 ready 门控重构，单独排期。
+
+## 2026-12-01 聊天记录不显示 (v0.9.27/186) —— R8 试验包翻车
+- 现象：装机 R8 压缩试验包后聊天记录整个不显示。
+- 根因：上一轮"性能优化"加的 `remember(items) { buildDisplayRows(items) }`——items 是 `remember { mutableStateListOf }`，引用永不变，remember key 永不失效，displayRows 定格在首次组合的空结果。与 R8 无关，是纯 Compose bug。
+- 修复：回退为每次重组直接重算；注释里写了正确优化路径：要用 items.toList() 作 key（List 结构相等比较）而不是列表对象本身。
+- 教训：**SnapshotStateList 的引用不变性使它不能作 remember key**；性能优化必须验证"缓存失效条件"在真实数据流下会触发，否则就是永久脏缓存。
+- 验证方法：优化只影响消息列表渲染路径，与 R8 无关的判断依据是"回退该 commit 即恢复"。
+
+## 2026-12-01 历史搜索 (v0.9.28/187)
+- 「历史会话」列表升级为「历史搜索」：顶部新拟态搜索框（与技能页同款），空查询回退原会话列表；输入后 engine.searchSessions() 跨归档会话全文检索（大小写不敏感，片段以命中位置为中心截 ~60 字，上限 60 条防刷屏）。
+- 搜索在 LaunchedEffect(query) 里 250ms 防抖 + withContext(Dispatchers.Default)（逐会话解析 JSON 不能在主线程）。
+- 跳转：命中卡点击 → viewingSession + viewingJumpIdx；会话只读弹窗加 rememberLazyListState，scrollToItem(idx-1) 让目标不顶死在顶端；命中消息 Surface 主色 10% 底 + 45% 边框高亮。从列表进入时 viewingJumpIdx=-1。
+- 关键词高亮用 buildAnnotatedString + withStyle(SpanStyle(background=primary.copy(alpha=.32)))，口径与引擎一致（lowercase indexOf）。
+- AppDialog text 槽已是 ColumnScope（v0.9.26 根治），搜索框/Spacer/结果列表兄弟节点直接竖排，无需再包 Column。
+
+## 2026-12-01 搜索命中跳主页 (v0.9.29/188)
+- 用户要求：搜索命中直接跳到主页对话当前位置，不是在归档弹窗里看。
+- 关键认知：主页显示流（stream）保留全部历史话题记录（新话题只插 Divider），所以归档消息原文必然也在主页 items 里——按 SessionHit.full 原文在 items 精确匹配 → buildDisplayRows 找到所属行 → scope.launch animateScrollToItem(rowIdx) → mainJumpIdx 高亮（Box 主色 12% 淡底，6s LaunchedEffect 自动清）。
+- 检索范围并入当前对话（未归档）：UI 侧用 engine.hitSnippet（片段截取抽成公共函数）扫 items，伪 SessionInfo(id="current", title="当前对话", timeLabel="现在") 排最前。
+- 回退路径：items 匹配不到（显示流被清理的极端情况）才开归档只读视图。
+- 坑：行高亮包 Box 包裹 itemsIndexed 内容时，itemsIndexed lambda 的收尾多一层 `}`，结构要数清楚。
+
+## 2026-12-02 当前对话检索越界 (v0.9.30/189)
+- 用户截图反馈：已开新话题，搜索结果仍出现「当前对话」命中。
+- 根因：v0.9.29 的当前对话检索扫了整个显示流 items——而主页流保留旧话题消息（新话题只插 Divider），旧消息被错标为"当前对话"，且与归档会话命中重复。
+- 修复：topicStart = items.indexOfLast { it is Divider } + 1，只扫其后的消息；旧话题交给归档检索。
+- 教训：显示流 = 全量历史 + 当前话题，「当前」类语义必须以最后一条 Divider 为界，不能拿整个流。
+
+## 2026-12-02 手表 VNC 黑屏排查
+- 现象：noVNC 网页只剩黑屏。排查顺序：服务器 vnc-recorder active 正常 → journalctl 显示「手表已拨入」最后一条 12-01 13:33（拨入即 Connection reset），之后持续「等待手表重新拨入」→ 手表无线 adb 192.168.0.105:5555 超时，LAN 5555 端口扫描仅手机在线 → 结论：手表端离线（关机/没电/不在家 Wi-Fi）。
+- 关键信息源：ObsidianVault/项目/手表-VNC-远程监控.md（架构/命令）+ 环境/手表-华米.md（adb 接入/拉起命令）。**用户提"之前另外的东西"时先查 ObsidianVault，grep -rli 关键词**。
+- 恢复动作（等手表上线后）：adb connect → am startservice ACTION_CONNECT_REVERSE 162.14.114.45:5501 → 补发 WATCHDOG 广播注册看门狗（am startservice 拉起不注册）。
