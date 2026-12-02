@@ -873,3 +873,16 @@
 - 现象：noVNC 网页只剩黑屏。排查顺序：服务器 vnc-recorder active 正常 → journalctl 显示「手表已拨入」最后一条 12-01 13:33（拨入即 Connection reset），之后持续「等待手表重新拨入」→ 手表无线 adb 192.168.0.105:5555 超时，LAN 5555 端口扫描仅手机在线 → 结论：手表端离线（关机/没电/不在家 Wi-Fi）。
 - 关键信息源：ObsidianVault/项目/手表-VNC-远程监控.md（架构/命令）+ 环境/手表-华米.md（adb 接入/拉起命令）。**用户提"之前另外的东西"时先查 ObsidianVault，grep -rli 关键词**。
 - 恢复动作（等手表上线后）：adb connect → am startservice ACTION_CONNECT_REVERSE 162.14.114.45:5501 → 补发 WATCHDOG 广播注册看门狗（am startservice 拉起不注册）。
+
+## 2026-12-02 代理恢复后补推 57 提交（rebase 踩坑全记录）
+- 背景远端分叉：0.8.9x~0.9.26 期间 update.json 走 gh api 单文件提交，远端 main 攒了 33 个本地没有的提交；本地 58 个提交未推。代理放行 github.com 后 push 报 non-FF。
+- rebase 踩坑（按顺序）：①rebase 前有未提交改动（MEMORY.md 追加 + proguard-rules.pro 漏提交）要先 commit；②**git rm --cached 后留盘的文件（13 个 build*.log）会阻塞重放**——历史提交里它们是 tracked，与磁盘 untracked 撞名"would be overwritten by merge"，先 mv 到临时目录再继续；③dumb terminal 下 rebase --continue 报 "EDITOR unset" 不能提交，必须 GIT_EDITOR=true；④失败的 pick 会被 reschedule 回 todo，同一提交反复失败需查真实报错（--continue 输出被吞时手动跑一次不静默）；⑤**checkout --theirs 在 rebase 里是"被重放的本地提交"**——对 update.json 每次冲突取 theirs 会把内容回卷到历史版本，最终态需手动恢复（git show <远端权威提交>:update.json > update.json 单独提交一次）。
+- 推送通道：HTTPS CONNECT github.com 时好时坏（502），**ssh://git@ssh.github.com:443 稳定可用**；SSH 显式 URL 推完后 origin/main 跟踪引用不自动更新，fetch 该 URL 后 git update-ref refs/remotes/origin/main FETCH_HEAD 修正（第二次踩到，已固化流程）。
+- 终态：远端 main = 7c1edfd，57 提交全部入库（0.8.90→0.9.30 全代码 + R8 规则 + update.json 0.9.26/185），tags 134 个 up-to-date。
+
+## 2026-12-02 UI 审计方案复核 (v0.9.31/190)
+- 用户贴入长文 UI/动效优化方案（P0/P1/P2 分级）。逐条核实：AppUpdater 只读 code✅、BookmarkTabs 旧曲线✅、4 处列表无 key✅、config 样例 15✅；**字符/emoji 图标映射表已过时**（全码库 grep 0 命中，主路径早已矢量化）。
+- update.json 停在已发布版本（0.9.26）是正确做法——它对齐最新 release 而非本地构建版本，文档"发版前对齐"理解无误但"当前落后是问题"理解偏了。
+- 已落地 P0：versionCode→code 双字段回退、4 处稳定 key（消息行按 items 下标锚定/会话按 id/搜索结果按 会话#下标/只读消息按序号）、BookmarkTabs→AppEasing、删 3 处未用曲线导入、步进按钮 44→48dp、config 样例 40。
+- 未做（等用户拍板）：P1 令牌归档/会话索引/任务启停、P2 流式输出/记忆结构化、第十二节玻璃材质分级。
+- 手机无线调试端口又变：43681→46079（每次连接前扫端口已是常态流程）。
