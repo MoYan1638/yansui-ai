@@ -1,9 +1,9 @@
 {
-  "version": "0.9.26",
-  "versionCode": 185,
-  "code": 185,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.9.26/yansui-ai-0.9.26-release.apk",
-  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.9.26/yansui-ai-0.9.26-release.apk",
-  "notes": "界面打磨合集：模型选择页改为书页式双页签（带切换动画）；提示条移至底部导航栏上方并补齐技能删除反馈；技能页与聊天记录顶部渐隐、技能描述三行折叠；设置分类重组为六组；修复教程弹窗文字重叠、轮数加减按钮消失；轮数上限改为全局设置并移至「对话与记忆」；关于面板补充版权信息。",
-  "date": "2026-12-01"
+  "version": "0.9.33",
+  "versionCode": 192,
+  "code": 192,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.9.33/yansui-ai-0.9.33-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.9.33/yansui-ai-0.9.33-release.apk",
+  "notes": "功能大版本：SSE 流式输出（回复逐字显示，供应商不支持时自动回退）；记忆结构化（分类、去重、按类清理）；历史会话轻量索引提速；定时任务启停开关与成功/失败状态记录（失败自动重试一次）；面板玻璃材质分级与设计令牌归档；设置「系统与权限」新增隐私政策入口；修复工具授权标签中英文高度不一、流式 400 不降级等问题。",
+  "date": "2026-12-02"
 }
