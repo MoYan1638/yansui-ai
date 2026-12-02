@@ -3448,6 +3448,24 @@ fun SettingsScreen(
                         Spacer(Modifier.width(4.dp))
                         Icon(Icons.Default.OpenInNew, contentDescription = "打开官网", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
                     }
+                    // 隐私政策（App 备案要求：应用内显著位置可查看）
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(UiRadius.Small))
+                            .clickable { openUrl(ctx, "https://yansui.moyan06.icu/privacy.html") }
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            "隐私政策",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(56.dp)
+                        )
+                        Text("查看", style = MonoStyle, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Default.OpenInNew, contentDescription = "查看隐私政策", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "© 2026 言岁AI",
