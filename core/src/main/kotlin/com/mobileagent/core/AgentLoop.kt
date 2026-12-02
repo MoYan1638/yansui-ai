@@ -231,10 +231,17 @@ class AgentLoop(
                 lastTokensIn += u["prompt_tokens"]?.jsonPrimitive?.intOrNull ?: 0
                 lastTokensOut += u["completion_tokens"]?.jsonPrimitive?.intOrNull ?: 0
             }
-            val message = resp["choices"]!!.jsonArray[0].jsonObject["message"]!!.jsonObject
-            val toolCalls = message["tool_calls"]
+            // 响应结构防御：choices[0]/message 缺失（异常代理、200 带错误体）不炸循环，
+            // tool_calls 显式 null 也会被 JsonNull 坑，全部用 as? 安全强转
+            val choices = resp["choices"] as? JsonArray
+            val message = (choices?.firstOrNull() as? JsonObject)?.get("message") as? JsonObject
+            if (message == null) {
+                lastRounds = rounds
+                return "模型响应结构异常（缺 choices/message）：请检查 BASE URL 是否为 OpenAI 兼容端点"
+            }
+            val toolCalls = message["tool_calls"] as? JsonArray
 
-            if (toolCalls == null || toolCalls.jsonArray.isEmpty()) {
+            if (toolCalls == null || toolCalls.isEmpty()) {
                 val content = message["content"]?.jsonPrimitive?.contentOrNull ?: "（空回复）"
                 history.add(msg("assistant", content))
                 lastRounds = rounds
@@ -245,11 +252,11 @@ class AgentLoop(
             history.add(rebuildAssistant(message))
 
             if (shouldCancel?.invoke() == true) throw TurnCancelled()
-            for (call in toolCalls.jsonArray) {
-                val c = call.jsonObject
+            for (call in toolCalls) {
+                val c = call as? JsonObject ?: continue
                 val id = c["id"]?.jsonPrimitive?.contentOrNull ?: ""
-                val fn = c["function"]!!.jsonObject
-                val name = fn["name"]!!.jsonPrimitive.content
+                val fn = c["function"] as? JsonObject ?: continue
+                val name = fn["name"]?.jsonPrimitive?.contentOrNull ?: continue
                 val argsRaw = fn["arguments"]?.jsonPrimitive?.contentOrNull ?: "{}"
                 onToolStart(name, argsRaw)
                 val result = executeTool(name, argsRaw)
