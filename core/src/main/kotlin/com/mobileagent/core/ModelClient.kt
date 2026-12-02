@@ -217,22 +217,25 @@ class ModelClient(private val config: ModelConfig) {
                 val data = line.removePrefix("data:").trim()
                 if (data == "[DONE]" || data.isEmpty()) break
                 val chunk = runCatching { Json.parseToJsonElement(data).jsonObject }.getOrNull() ?: continue
-                chunk["usage"]?.jsonObject?.let { usage = it }
-                val choices = chunk["choices"]?.jsonArray ?: continue
+                // 注意："usage": null 解析出来是 JsonNull（非空对象），?. 防不住，
+                // 必须用 as? 安全强转——?.jsonObject 对 JsonNull 会抛 IllegalArgumentException
+                // （0.9.33 实锤：DeepSeek 流式分块带 usage:null，秒报"Element ... is not a JsonObject"）
+                (chunk["usage"] as? JsonObject)?.let { usage = it }
+                val choices = chunk["choices"] as? JsonArray ?: continue
                 for (c in choices) {
                     val obj = c.jsonObject
                     obj["finish_reason"]?.jsonPrimitive?.contentOrNull?.let { finishReason = it }
-                    val delta = obj["delta"]?.jsonObject ?: continue
+                    val delta = obj["delta"] as? JsonObject ?: continue
                     delta["content"]?.jsonPrimitive?.contentOrNull?.let { piece ->
                         if (piece.isNotEmpty()) { content.append(piece); onDelta(piece) }
                     }
-                    delta["tool_calls"]?.jsonArray?.forEach { tc ->
-                        val o = tc.jsonObject
+                    (delta["tool_calls"] as? JsonArray)?.forEach { tc ->
+                        val o = tc as? JsonObject ?: return@forEach
                         val idx = o["index"]?.jsonPrimitive?.intOrNull ?: 0
                         val slot = toolCalls.getOrPut(idx) { mutableMapOf() }
                         o["id"]?.jsonPrimitive?.contentOrNull?.let { slot["id"] = it }
                         o["type"]?.jsonPrimitive?.contentOrNull?.let { slot["type"] = it }
-                        o["function"]?.jsonObject?.let { fn ->
+                        (o["function"] as? JsonObject)?.let { fn ->
                             fn["name"]?.jsonPrimitive?.contentOrNull?.let { slot["name"] = (slot["name"] ?: "") + it }
                             fn["arguments"]?.jsonPrimitive?.contentOrNull?.let { slot["arguments"] = (slot["arguments"] ?: "") + it }
                         }
@@ -287,7 +290,12 @@ class ModelClient(private val config: ModelConfig) {
             else
                 conn.errorStream?.readBytes()?.toString(Charsets.UTF_8) ?: ""
             if (code != 200) throw httpError(code, respBody)
-            return Json.parseToJsonElement(respBody).jsonObject
+            // 响应体不是 JSON 对象（代理劫持返回 HTML 等）：抛 ModelException(httpCode=null)，
+            // chatStream 的降级链路才能接住并正确分类，而不是裸抛看不懂的 IllegalArgumentException
+            return try { Json.parseToJsonElement(respBody).jsonObject }
+            catch (e: Exception) {
+                throw ModelException("接口响应不是有效 JSON（HTTP $code）：${respBody.take(200).ifBlank { "空响应体" }}")
+            }
         } finally {
             conn.disconnect()
         }
