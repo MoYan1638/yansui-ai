@@ -19,7 +19,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -1893,7 +1892,17 @@ fun ChatScreen(
                     }
                 }
             }
-            itemsIndexed(buildDisplayRows(items)) { _, row ->
+            itemsIndexed(
+                buildDisplayRows(items),
+                // 稳定 key：以原始 items 下标为锚，分组形态变化（工具卡合拆）不会打乱行身份；
+                // 追加/尾部删除时键稳定，仅列表中段删除时整体平移（与位置键等效）
+                key = { _, row ->
+                    when (row) {
+                        is DisplayRow.One -> "r${row.idx}"
+                        is DisplayRow.Group -> row.entries.joinToString("-") { "t${it.first}" }
+                    }
+                }
+            ) { _, row ->
                 // 搜索命中高亮：mainJumpIdx 指向命中的 items 下标，对应行加主色淡底
                 val hitRow = when (row) {
                     is DisplayRow.One -> row.idx == mainJumpIdx
@@ -2719,7 +2728,7 @@ fun ChatScreen(
                                 modifier = Modifier.heightIn(max = 340.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                items(sessions) { s ->
+                                items(sessions, key = { it.id }) { s ->
                                     Surface(
                                         onClick = { viewingSession = s; viewingJumpIdx = -1; showHistory = false },
                                         shape = RoundedCornerShape(UiRadius.Small),
@@ -2771,7 +2780,10 @@ fun ChatScreen(
                             modifier = Modifier.heightIn(max = 340.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(historyResults) { h ->
+                            items(
+                                historyResults,
+                                key = { "${it.session.id}#${it.msgIndex}" }
+                            ) { h ->
                                 Surface(
                                     onClick = {
                                         showHistory = false
@@ -2860,7 +2872,7 @@ fun ChatScreen(
                     modifier = Modifier.heightIn(max = 420.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    itemsIndexed(msgs) { idx, (role, content) ->
+                    itemsIndexed(msgs, key = { i, _ -> "m$i" }) { idx, (role, content) ->
                         val matched = idx == viewingJumpIdx
                         Surface(
                             shape = RoundedCornerShape(UiRadius.Small),

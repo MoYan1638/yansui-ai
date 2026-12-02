@@ -3,6 +3,6 @@
   "apiKey": "在这里填你的 Key，或留空走环境变量 MOBILE_AGENT_API_KEY",
   "model": "deepseek-chat",
   "family": "deepseek",
-  "maxRounds": 15,
+  "maxRounds": 40,
   "compressRatio": 0.70
 }

@@ -7,14 +7,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -2647,7 +2644,7 @@ fun SettingsScreen(
                         enabled = maxRounds > 16,
                         shape = RoundedCornerShape(UiRadius.Small),
                         contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(Icons.Default.Remove, contentDescription = "减少轮数",
                             modifier = Modifier.size(22.dp),
@@ -2665,7 +2662,7 @@ fun SettingsScreen(
                         enabled = maxRounds < 60,
                         shape = RoundedCornerShape(UiRadius.Small),
                         contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "增加轮数",
                             modifier = Modifier.size(22.dp),

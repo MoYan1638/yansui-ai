@@ -63,7 +63,9 @@ object AppUpdater {
             if (urls.isEmpty()) return null
             Release(
                 version = obj["version"]?.jsonPrimitive?.content ?: return null,
-                code = obj["code"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
+                // 版本号双字段兼容：优先 versionCode，旧元数据缺省时回退 code
+                code = obj["versionCode"]?.jsonPrimitive?.content?.toLongOrNull()
+                    ?: obj["code"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
                 notes = obj["notes"]?.jsonPrimitive?.content ?: "",
                 urls = urls
             )

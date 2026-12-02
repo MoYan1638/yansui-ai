@@ -1,7 +1,6 @@
 package com.mobileagent.app
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -73,7 +72,7 @@ fun BookmarkTabPage(
     // 切换进度：0 = 第一项，1 = 第二项。只在 draw 阶段读取，不触发重组。
     val progress = animateFloatAsState(
         targetValue = if (secondSelected) 1f else 0f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 220, easing = AppEasing),
         label = "tabProgress"
     )
 
