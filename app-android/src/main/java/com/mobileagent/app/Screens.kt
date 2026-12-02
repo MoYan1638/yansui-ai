@@ -3000,6 +3000,35 @@ fun SettingsScreen(
                 }
                 }
 
+                // 系统与权限 · 隐私政策（备案要求：应用内可查看）
+                SectionLabel(
+                    "隐私政策",
+                    "本应用收集与使用数据的完整说明：无账号系统、数据仅存本机、密钥加密保存、请求直连你自配的服务商。"
+                )
+                SettingsCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(UiRadius.Small))
+                            .clickable { openUrl(ctx, "https://yansui.moyan06.icu/privacy.html") }
+                            .padding(vertical = 10.dp, horizontal = 4.dp)
+                    ) {
+                        Text(
+                            "查看隐私政策",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            Icons.Default.OpenInNew,
+                            contentDescription = "打开隐私政策",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
                 } // section 3 (系统与权限：电池白名单 + Shizuku)
 
                 if (section == 5) {
