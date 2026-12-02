@@ -1,7 +1,9 @@
 {
-  "version": "0.8.121",
-  "versionCode": 157,
-  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.8.121/yansui-ai-0.8.121-release.apk",
-  "notes": "「运行环境」浮层描边取中间值，边界可辨但不生硬。",
+  "version": "0.9.26",
+  "versionCode": 185,
+  "code": 185,
+  "url": "https://gh-proxy.com/https://github.com/MoYan1638/yansui-ai/releases/download/v0.9.26/yansui-ai-0.9.26-release.apk",
+  "apk_mirror": "https://github.com/MoYan1638/yansui-ai/releases/download/v0.9.26/yansui-ai-0.9.26-release.apk",
+  "notes": "界面打磨合集：模型选择页改为书页式双页签（带切换动画）；提示条移至底部导航栏上方并补齐技能删除反馈；技能页与聊天记录顶部渐隐、技能描述三行折叠；设置分类重组为六组；修复教程弹窗文字重叠、轮数加减按钮消失；轮数上限改为全局设置并移至「对话与记忆」；关于面板补充版权信息。",
   "date": "2026-12-01"
 }
